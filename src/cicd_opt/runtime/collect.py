@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -11,7 +13,13 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from cicd_opt.features import LANGS, PORTABLE, add_change_ratios, add_history_features
+from cicd_opt.features import (
+    KNOWN_STATUSES,
+    LANGS,
+    PORTABLE,
+    add_change_ratios,
+    add_history_features,
+)
 
 SRC_EXTS = {
     ".py": "python", ".java": "java", ".rb": "ruby", ".go": "go",
@@ -33,9 +41,12 @@ def _is_test_path(p: str) -> bool:
     low = p.replace("\\", "/").lower()
     name = low.rsplit("/", 1)[-1]
     return (
-        "/test/" in f"/{low}" or "/tests/" in f"/{low}" or "/spec/" in f"/{low}"
-        or name.startswith("test_") or "_test." in name or name.endswith("test.java")
-        or name.endswith("_spec.rb")
+        "/test/" in f"/{low}"
+        or "/tests/" in f"/{low}"
+        or "/spec/" in f"/{low}"
+        or name.startswith("test_")
+        or "_test." in name
+        or name.endswith(("test.java", "_spec.rb"))
     )
 
 
@@ -56,7 +67,43 @@ def _detect_language(repo: Path) -> str | None:
     return best if counts[best] > 0 else None
 
 
-def collect_git_and_history_features(
+@dataclass
+class RuntimeCollectionContext:
+    """Pre-build feature vector and verified history metadata for a live Git repository."""
+
+    features: pd.DataFrame
+    touched_files: list[str]
+    consecutive_skips: int
+    project_name: str
+    branch: str
+    head_sha: str
+    event_name: str
+    prior_project_builds: int
+    prior_branch_builds: int
+    history_corrupted: bool
+
+
+def _is_ci_workspace(repo: Path) -> bool:
+    """Return True only when `repo` matches the active CI workspace directory."""
+    ws = os.environ.get("GITHUB_WORKSPACE") or os.environ.get("WORKSPACE")
+    if not ws:
+        return False
+    try:
+        return repo.resolve() == Path(ws).resolve()
+    except OSError:
+        return False
+
+
+def _repo_slug_from_origin(repo: Path) -> str | None:
+    """Extract `owner/repo` from git remote origin URL if configured."""
+    url = _git(repo, "remote", "get-url", "origin")
+    if not url:
+        return None
+    m = re.search(r"[:/]([^/:]+/[^/]+?)(?:\.git)?$", url.strip())
+    return m.group(1) if m else None
+
+
+def collect_git_and_history_context(
     repo: Path,
     base_ref: str | None = None,
     head_ref: str = "HEAD",
@@ -65,28 +112,41 @@ def collect_git_and_history_features(
     branch: str | None = None,
     project_name: str | None = None,
     now: datetime | None = None,
-) -> tuple[pd.DataFrame, list[str], int]:
-    """Return `(single_row_portable_df, touched_files, consecutive_prior_skips)`."""
+) -> RuntimeCollectionContext:
+    """Collect the 48-feature `portable` DataFrame plus verified history & CI context."""
     repo = repo.resolve()
     now = now or datetime.now(UTC)
+    in_ci_ws = _is_ci_workspace(repo)
 
     head_sha = _git(repo, "rev-parse", head_ref) or "HEAD"
     parent_sha = base_ref or _git(repo, "rev-parse", f"{head_ref}~1")
+    event_name = os.environ.get("GITHUB_EVENT_NAME", "").lower() if in_ci_ws else ""
 
     if branch is None:
-        branch = (
-            os.environ.get("GITHUB_HEAD_REF")
-            or os.environ.get("GITHUB_REF_NAME")
-            or os.environ.get("CHANGE_BRANCH")
-            or os.environ.get("BRANCH_NAME")
-            or _git(repo, "rev-parse", "--abbrev-ref", head_ref)
-            or "main"
-        )
+        git_branch = _git(repo, "rev-parse", "--abbrev-ref", head_ref)
+        if in_ci_ws:
+            branch = (
+                os.environ.get("GITHUB_HEAD_REF")
+                or os.environ.get("GITHUB_REF_NAME")
+                or os.environ.get("CHANGE_BRANCH")
+                or os.environ.get("BRANCH_NAME")
+                or (git_branch if git_branch and git_branch != "HEAD" else None)
+                or "main"
+            )
+        else:
+            branch = (git_branch if git_branch and git_branch != "HEAD" else None) or "main"
     if is_pr is None:
-        ev = os.environ.get("GITHUB_EVENT_NAME", "").lower()
-        is_pr = ev in {"pull_request", "pull_request_target"} or bool(os.environ.get("CHANGE_ID"))
+        if in_ci_ws:
+            is_pr = event_name in {"pull_request", "pull_request_target"} or bool(
+                os.environ.get("CHANGE_ID")
+            )
+        else:
+            is_pr = False
     if project_name is None:
-        project_name = os.environ.get("GITHUB_REPOSITORY") or repo.name
+        if in_ci_ws and os.environ.get("GITHUB_REPOSITORY"):
+            project_name = os.environ["GITHUB_REPOSITORY"]
+        else:
+            project_name = _repo_slug_from_origin(repo) or repo.name
 
     # Diff stats against parent/base
     diff_range = [parent_sha, head_sha] if parent_sha else ["--root", head_sha]
@@ -151,14 +211,20 @@ def collect_git_and_history_features(
 
     lang = _detect_language(repo)
 
-    # Load prior CI build history if available
+    # Load prior CI build history if available; corrupted JSON triggers conservative fallback
     hist_records: list[dict[str, Any]] = []
     consecutive_skips = 0
+    history_corrupted = False
     if history_path and history_path.exists():
-        with open(history_path, encoding="utf-8") as f:
-            loaded = json.load(f)
-            if isinstance(loaded, list):
+        try:
+            with open(history_path, encoding="utf-8") as f:
+                loaded = json.load(f)
+            if isinstance(loaded, list) and all(isinstance(r, dict) for r in loaded):
                 hist_records = loaded
+            else:
+                history_corrupted = True
+        except (OSError, json.JSONDecodeError, ValueError, TypeError):
+            history_corrupted = True
         for rec in reversed(hist_records):
             if rec.get("project", project_name) != project_name:
                 continue
@@ -169,10 +235,19 @@ def collect_git_and_history_features(
 
     rows: list[dict[str, Any]] = []
     commit_to_bid: dict[str, int] = {}
+    prior_project_builds = 0
+    prior_branch_builds = 0
     for idx, rec in enumerate(hist_records, start=1):
         st = rec.get("tr_status") or rec.get("status")
-        if st and str(st).lower() in {"skipped", "fast_path"}:
+        st_low = str(st).lower() if st else ""
+        if st_low in {"skipped", "fast_path"}:
             continue
+        rec_proj = str(rec.get("project", project_name))
+        rec_branch = str(rec.get("branch", "main"))
+        if st_low in KNOWN_STATUSES and rec_proj == project_name:
+            prior_project_builds += 1
+            if rec_branch == branch:
+                prior_branch_builds += 1
         c_sha = str(rec.get("commit") or "")
         bid = int(rec.get("tr_build_id", idx))
         if c_sha:
@@ -180,11 +255,11 @@ def collect_git_and_history_features(
         rows.append({
             "tr_build_id": bid,
             "tr_prev_build": np.nan,
-            "project": str(rec.get("project", project_name)),
-            "branch": str(rec.get("branch", "main")),
+            "project": rec_proj,
+            "branch": rec_branch,
             "commit": c_sha or f"hist_{idx}",
             "started_at": pd.to_datetime(rec.get("started_at"), utc=True, errors="coerce"),
-            "tr_status": str(st).lower() if st else pd.NA,
+            "tr_status": st_low if st else pd.NA,
             "duration": float(rec["duration"]) if rec.get("duration") is not None else np.nan,
         })
 
@@ -228,4 +303,107 @@ def collect_git_and_history_features(
     cur["weekday"] = float(now.weekday())
     cur["gh_lang"] = pd.Categorical([lang if lang in LANGS else pd.NA], categories=LANGS)
 
-    return cur[PORTABLE], touched, consecutive_skips
+    return RuntimeCollectionContext(
+        features=cur[PORTABLE],
+        touched_files=touched,
+        consecutive_skips=consecutive_skips,
+        project_name=project_name,
+        branch=branch,
+        head_sha=head_sha,
+        event_name=event_name,
+        prior_project_builds=prior_project_builds,
+        prior_branch_builds=prior_branch_builds,
+        history_corrupted=history_corrupted,
+    )
+
+
+def collect_git_and_history_features(
+    repo: Path,
+    base_ref: str | None = None,
+    head_ref: str = "HEAD",
+    history_path: Path | None = None,
+    is_pr: bool | None = None,
+    branch: str | None = None,
+    project_name: str | None = None,
+    now: datetime | None = None,
+) -> tuple[pd.DataFrame, list[str], int]:
+    """Return `(single_row_portable_df, touched_files, consecutive_prior_skips)`."""
+    ctx = collect_git_and_history_context(
+        repo=repo,
+        base_ref=base_ref,
+        head_ref=head_ref,
+        history_path=history_path,
+        is_pr=is_pr,
+        branch=branch,
+        project_name=project_name,
+        now=now,
+    )
+    return ctx.features, ctx.touched_files, ctx.consecutive_skips
+
+
+def record_run_to_history(
+    repo: Path,
+    history_path: Path,
+    tr_status: str,
+    duration: float | None = None,
+    decision: str = "RUN_FULL",
+    failure_probability: float | None = None,
+    branch: str | None = None,
+    project_name: str | None = None,
+    started_at: datetime | None = None,
+    max_records: int = 500,
+) -> dict[str, Any]:
+    """Append a completed or fast-path CI run outcome to the persistent JSON history ledger."""
+    repo = repo.resolve()
+    in_ci_ws = _is_ci_workspace(repo)
+    head_sha = _git(repo, "rev-parse", "HEAD") or "HEAD"
+
+    if branch is None:
+        git_branch = _git(repo, "rev-parse", "--abbrev-ref", "HEAD")
+        if in_ci_ws:
+            branch = (
+                os.environ.get("GITHUB_HEAD_REF")
+                or os.environ.get("GITHUB_REF_NAME")
+                or (git_branch if git_branch and git_branch != "HEAD" else None)
+                or "main"
+            )
+        else:
+            branch = (git_branch if git_branch and git_branch != "HEAD" else None) or "main"
+    if project_name is None:
+        if in_ci_ws and os.environ.get("GITHUB_REPOSITORY"):
+            project_name = os.environ["GITHUB_REPOSITORY"]
+        else:
+            project_name = _repo_slug_from_origin(repo) or repo.name
+
+    records: list[dict[str, Any]] = []
+    if history_path.exists():
+        try:
+            loaded = json.loads(history_path.read_text(encoding="utf-8"))
+            if isinstance(loaded, list) and all(isinstance(r, dict) for r in loaded):
+                records = loaded
+        except (OSError, json.JSONDecodeError, ValueError, TypeError):
+            records = []
+
+    next_id = max((int(r.get("tr_build_id", 0)) for r in records), default=0) + 1
+    entry: dict[str, Any] = {
+        "tr_build_id": next_id,
+        "project": project_name,
+        "branch": branch,
+        "commit": head_sha,
+        "started_at": (started_at or datetime.now(UTC)).isoformat(),
+        "tr_status": str(tr_status).lower(),
+        "duration": round(float(duration), 2) if duration is not None else None,
+        "decision": decision,
+        "failure_probability": (
+            round(float(failure_probability), 5) if failure_probability is not None else None
+        ),
+    }
+    records.append(entry)
+    if len(records) > max_records:
+        records = records[-max_records:]
+
+    history_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = history_path.with_suffix(history_path.suffix + ".tmp")
+    tmp_path.write_text(json.dumps(records, indent=2), encoding="utf-8")
+    tmp_path.replace(history_path)
+    return entry

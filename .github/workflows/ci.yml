@@ -1,13 +1,17 @@
-name: Intelligent CI Pipeline (ML Risk-Gated)
+name: Intelligent CI Pipeline (ML Risk-Gated with Durable History)
 
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, "sync/*"]
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   smoke-and-risk-gate:
-    name: Fast Smoke Checks + ML Risk Gate
+    name: Fast Smoke, Security & ML Risk Gate
     runs-on: ubuntu-latest
     outputs:
       decision: ${{ steps.gate.outputs.decision }}
@@ -15,44 +19,160 @@ jobs:
       failure_probability: ${{ steps.gate.outputs.failure_probability }}
       predicted_duration_sec: ${{ steps.gate.outputs.predicted_duration_sec }}
     steps:
-      - name: Checkout repository with history
+      - name: Checkout repository with Git history
         uses: actions/checkout@v4
         with:
           fetch-depth: 50
 
-      - name: Set up Python
+      - name: Set up Python 3.12
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: pip
 
-      - name: Install package & test dependencies
+      - name: Install package, API & quality-gate dependencies
         run: pip install -e ".[dev,api]"
 
-      - name: Fast unit & leakage verification suite
-        run: python -m pytest -q
+      - name: Mandatory Static Quality & Compilation Gate
+        run: |
+          python -m compileall -q app src scripts
+          python -m ruff check src app scripts/verify_travistorrent_925k.py scripts/generate_925k_evaluation_graphs.py scripts/sync_model_registry.py tests/test_925k_selective_sync.py
 
-      - name: Compute pre-build ML failure risk & duration
+      - name: Mandatory Security Gate (Bandit SAST)
+        run: |
+          python -m bandit -r app -ll -q
+          python -m bandit -r src -lll -q
+
+      - name: Mandatory Fast Unit, Leakage & Safety Policy Tests
+        run: |
+          python -m pytest -q \
+            tests/test_features.py \
+            tests/test_splits_and_metrics.py \
+            tests/test_replay.py \
+            tests/test_runtime_and_api.py \
+            tests/test_safety_policy.py \
+            tests/test_security_scanners.py \
+            tests/test_925k_selective_sync.py
+
+      - name: Restore persistent CI build history
+        uses: actions/cache/restore@v4
+        with:
+          path: .cicd_opt/ci_history.json
+          key: ci-history-${{ github.ref_name }}-${{ github.run_id }}
+          restore-keys: |
+            ci-history-${{ github.ref_name }}-
+            ci-history-
+
+      - name: Compute pre-build ML failure risk, duration & deterministic safety decision
         id: gate
-        run: python -m cicd_opt predict-repo . --mode balanced --out risk.json
+        run: |
+          python -m cicd_opt predict-repo . \
+            --mode balanced \
+            --history .cicd_opt/ci_history.json \
+            --out risk.json \
+            --max-skips 3 \
+            --min-history 3
 
-      - name: Upload risk decision artifact
+      - name: Upload risk decision & pre-run history artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ml-risk-decision
-          path: risk.json
+          name: ml-risk-decision-${{ github.run_id }}
+          path: |
+            risk.json
+            .cicd_opt/ci_history.json
+          if-no-files-found: ignore
 
   heavy-integration-suite:
-    name: Heavy Integration & End-to-End Matrix
+    name: Heavy Integration & Full Test Matrix
     needs: smoke-and-risk-gate
     if: needs.smoke-and-risk-gate.outputs.skip_heavy != 'true'
     runs-on: ubuntu-latest
+    outputs:
+      measured_duration_sec: ${{ steps.heavy.outputs.duration_sec }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 50
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: pip
+
       - run: pip install -e ".[dev,api]"
-      - name: Run full API & integration checks
-        run: python -m pytest -v --durations=10
+
+      - name: Run full API, Dashboard, Lifecycle & Integration suite
+        id: heavy
+        run: |
+          START_TS=$(date +%s)
+          python -m pytest -q --durations=10
+          END_TS=$(date +%s)
+          echo "duration_sec=$((END_TS - START_TS))" >> "$GITHUB_OUTPUT"
+
+  persist-ci-history:
+    name: Record Outcome & Persist CI History
+    needs: [smoke-and-risk-gate, heavy-integration-suite]
+    if: always() && needs.smoke-and-risk-gate.result != 'cancelled'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 50
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -e ".[dev,api]"
+
+      - name: Restore prior CI build history
+        uses: actions/cache/restore@v4
+        with:
+          path: .cicd_opt/ci_history.json
+          key: ci-history-${{ github.ref_name }}-${{ github.run_id }}
+          restore-keys: |
+            ci-history-${{ github.ref_name }}-
+            ci-history-
+
+      - name: Record actual CI outcome and duration into history ledger
+        env:
+          SMOKE_RESULT: ${{ needs.smoke-and-risk-gate.result }}
+          HEAVY_RESULT: ${{ needs.heavy-integration-suite.result }}
+          GATE_DECISION: ${{ needs.smoke-and-risk-gate.outputs.decision }}
+          FAIL_PROB: ${{ needs.smoke-and-risk-gate.outputs.failure_probability }}
+          HEAVY_DUR: ${{ needs.heavy-integration-suite.outputs.measured_duration_sec }}
+        run: |
+          if [ "$SMOKE_RESULT" = "failure" ] || [ "$HEAVY_RESULT" = "failure" ]; then
+            STATUS="failed"
+          elif [ "$GATE_DECISION" = "FAST_PATH_SKIP_HEAVY" ] && [ "$HEAVY_RESULT" = "skipped" ]; then
+            STATUS="skipped"
+          else
+            STATUS="passed"
+          fi
+          DUR_ARG=""
+          if [ -n "$HEAVY_DUR" ]; then
+            DUR_ARG="--duration $HEAVY_DUR"
+          fi
+          PROB_ARG=""
+          if [ -n "$FAIL_PROB" ]; then
+            PROB_ARG="--failure-probability $FAIL_PROB"
+          fi
+          DECISION="${GATE_DECISION:-RUN_FULL}"
+          python -m cicd_opt record-run . \
+            --history .cicd_opt/ci_history.json \
+            --status "$STATUS" \
+            --decision "$DECISION" \
+            $DUR_ARG $PROB_ARG
+
+      - name: Save updated persistent CI history cache
+        uses: actions/cache/save@v4
+        with:
+          path: .cicd_opt/ci_history.json
+          key: ci-history-${{ github.ref_name }}-${{ github.run_id }}
+
+      - name: Upload updated CI history artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-build-history-${{ github.run_id }}
+          path: .cicd_opt/ci_history.json

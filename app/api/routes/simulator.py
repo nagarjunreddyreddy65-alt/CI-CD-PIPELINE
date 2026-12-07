@@ -102,7 +102,7 @@ def run_interactive_simulation(
     ]
 
     seed_str = f"{datetime.now(UTC).isoformat()}-{json.dumps(entries)}-{req.branch}"
-    commit_sha = hashlib.sha1(seed_str.encode("utf-8")).hexdigest()
+    commit_sha = hashlib.sha256(seed_str.encode("utf-8")).hexdigest()[:40]
 
     engine = DecisionEngine(root_dir=str(BASE_DIR))
     plan = engine.generate_plan(

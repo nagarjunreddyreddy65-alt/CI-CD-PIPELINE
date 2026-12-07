@@ -21,7 +21,11 @@ from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, OrdinalEnc
 
 from cicd_opt.features import CATEGORICAL, FEATURE_SETS
 from cicd_opt.metrics import (
-    best_f1_threshold, bootstrap_ci, classification_report, recall_threshold, score_metrics,
+    best_f1_threshold,
+    bootstrap_ci,
+    classification_report,
+    recall_threshold,
+    score_metrics,
 )
 from cicd_opt.splits import split_boundaries, time_split
 

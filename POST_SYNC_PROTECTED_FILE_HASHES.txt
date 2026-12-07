@@ -1,0 +1,30 @@
+# POST-SYNC PROTECTED & CRITICAL FILE SHA-256 HASHES (PRE-REMEDIATION SNAPSHOT)
+# Recorded: 2026-12-07T18:20+05:30 (Read-Only Audit)
+
+e4012a674e9f7ada3c3e7c5280d0f312bd1cb486b1a3d19bf3316d4c59ce2abd         78751  SELECTIVE_ML_SYNCHRONIZATION_MANIFEST.md
+db96e0e3f40c962998541efa04fb6c09cf8c2dc5b4794bd13359b72cef0f2cf0         32298  SELECTIVE_ML_SYNCHRONIZATION_REPORT.md
+03e70f806d25dfee3fecab0e7e0681ee383900e08c704b9822fab1b4f1af60cf       2608821  models/failure_portable.joblib
+fd316e39b1e27197894baa247d6c5a69d562042069ba5605666670921dc2363f       2594566  models/duration_portable.joblib
+ae0e80dbf669b7ce9cfb3ee4b9f9324592ee37d1434adc46042356e95e5cb368       2613226  models/failure_full.joblib
+55d32e4093f2d34a2abf241716e3da74a5287ea62a74ca69aec6955b69584df5       2608075  models/duration_full.joblib
+c045cf0e95b8914c8bb0b32a329517a222763f7ce9ecbdd5d0a2fb8c0dd3d872       2612652  models/broken_full.joblib
+d2e72d460f1ed04f3d5e8b6fbfadc2007bc4401dc973945d26f5cdafc66d2918       2610303  app/ml/models/failure_predictor.joblib
+a81c1fc2904b7389135f8d0278143b713609141672f3f82228726f8a29533989       2596054  app/ml/models/runtime_predictor.joblib
+3924544c5b31705f33b8e026d63cbe68e28c36701c387c263ca13f4a21eea750         14718  app/ml/models/model_metadata.json
+48b5aa49d6089692fbf37ddd8e5742644283b5fa88f078ea95debbdef03e1e7f           887  reports/dataset_manifest.json
+8c03e67cf9ea0ff3e8ee06380fe1b08cd556e9e435a415d7d2955cfbe0aa4d41         14830  reports/dataset_quality_report.json
+f8015a4f33b5e72b25cb40d07a4ecf4a49ef54b60e6b6ee73565ab419ad739a6         30742  reports/classification_results.json
+564b9a8d05f50d6fb2cf8bbb75637f4c8bc3babcad9cc22b3f2044deaa4f916c          5572  reports/regression_results.json
+c1b7e625ba7135417e3d678b67eed184955b55980f641567f0a86a40f51bb81a         63721  reports/replay_results.json
+01eed9381c6a457f0f80845387e3d76e5792383dd0e28b593f8ab692c97d31ac         11708  reports/EVALUATION_REPORT.md
+e72e9deab165462902d09be16128269db1538e2dcab46d650d7d69ea55c3fe27         15336  app/optimization/safety_policy.py
+cf1bacb1633ba30ee8db1b999d235da148ec9f3299017f71ec5c7a80ebbf759f         28613  app/optimization/decision_engine.py
+2cf2cb2c5c0a8847cff8f3f154a77c200a6e267dcbeab89d5eb7e78725ce9f8c          3780  app/optimization/test_selector.py
+4b3efb605cf9fa021ae1ac95dd52e5aa5d5883b72d30ec04be21e1ea8ca9845d         10585  app/analysis/dependency_analyzer.py
+805b1810214acaafa1bdad67b330c8543c35fa81e35edf9d72f282fe023e13eb         10416  app/analysis/change_analyzer.py
+15a0b0020f15ad7651065cc06acd967156f34d1a183d43e0af659c9aebc94995         17859  app/analysis/test_mapper.py
+881c44f49a3ae78a2693b922d5559b5f1093d997d9632058de71b4c8949cfcbb           649  app/database/migrations/versions/2026_11_22_0431-2a0e0817a6b1_initial_schema_setup.py
+6851c81407053696791269b8807c3ca62e3cb8c7624a2ae7da2b6fc0cb88782d          2164  bridge/base/backend-deployment.yaml
+dd352ca5c304da752771c5fc826f82813cb465b1d03ab69227088916578f84be          1999  bridge/base/db-deployment.yaml
+f3d363c6eb50be5683593e6cb9f5cd65c09c21d2a1cc709b7d837df125968f1c        958464  autonomous_devops_local.db
+d04ad99ddfb2220ca8d7e7fdae63820a853d2b4a022705d46550691471fee0dc     264607174  <LOCAL_DATA_ROOT>/raw/final-2017-01-25.csv.gz

@@ -3,9 +3,19 @@ from __future__ import annotations
 
 import numpy as np
 from sklearn.metrics import (
-    accuracy_score, average_precision_score, balanced_accuracy_score, brier_score_loss,
-    confusion_matrix, f1_score, matthews_corrcoef, mean_absolute_error, precision_score,
-    r2_score, recall_score, roc_auc_score, root_mean_squared_error,
+    accuracy_score,
+    average_precision_score,
+    balanced_accuracy_score,
+    brier_score_loss,
+    confusion_matrix,
+    f1_score,
+    matthews_corrcoef,
+    mean_absolute_error,
+    precision_score,
+    r2_score,
+    recall_score,
+    roc_auc_score,
+    root_mean_squared_error,
 )
 
 
@@ -50,7 +60,7 @@ def classification_report(y: np.ndarray, p: np.ndarray, threshold: float) -> dic
     out = score_metrics(y, p)
     out.update(label_metrics(y, (p >= threshold).astype(int)))
     out["threshold"] = float(threshold)
-    out["n"] = int(len(y))
+    out["n"] = len(y)
     out["positive_rate"] = float(np.mean(y))
     return out
 
@@ -96,7 +106,7 @@ def regression_report(y_sec: np.ndarray, pred_sec: np.ndarray) -> dict:
     pred_sec = np.clip(np.asarray(pred_sec, dtype=float), 1.0, None)
     ape = np.abs(pred_sec - y_sec) / y_sec
     return {
-        "n": int(len(y_sec)),
+        "n": len(y_sec),
         "mae_sec": float(mean_absolute_error(y_sec, pred_sec)),
         "median_ae_sec": float(np.median(np.abs(pred_sec - y_sec))),
         "rmse_sec": float(root_mean_squared_error(y_sec, pred_sec)),

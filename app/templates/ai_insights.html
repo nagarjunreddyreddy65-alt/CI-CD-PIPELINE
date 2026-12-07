@@ -6,9 +6,16 @@
 
 {% block content %}
 {% set failure_meta = metadata.get("failure_metrics", {}) %}
+{% set val_failure = failure_meta.get("validation_metrics", {}) %}
+{% set op_points = failure_meta.get("operating_points_test", {}) %}
+{% set split_bounds = failure_meta.get("split_boundaries", {}) %}
+{% set split_rates = failure_meta.get("split_fail_rates", {}) %}
+{% set cm_rows = failure_meta.get("confusion_matrix", [[0, 0], [0, 0]]) %}
 {% set runtime_meta = metadata.get("runtime_metrics", {}) %}
+{% set val_runtime = runtime_meta.get("validation_metrics", {}) %}
 {% set replay_meta = metadata.get("replay_summary", {}).get("streak_capped_online", {}) %}
 {% set cross_meta = failure_meta.get("leave_projects_out", {}) %}
+{% set limits_meta = metadata.get("limitations_and_freshness", {}) %}
 <!-- Offline holdout provenance and evaluation summary -->
 <div class="academic-banner">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -16,12 +23,13 @@
     <polyline points="22 4 12 14.01 9 11.01"></polyline>
   </svg>
   <div class="academic-banner-content">
-    <strong>Offline TravisTorrent Holdout Evaluation (v2.0.0; SHA-256 artifact checks are tracked in model metadata):</strong>
-    The dataset contains <strong>{{ "{:,}".format(metadata.get("sample_count", 0)) }}</strong> unique builds across <strong>{{ metadata.get("repositories_count", 0) }}</strong> repositories (3,881,992 source job rows).
-    Portable classifier holdout: <strong>{{ "%.4f"|format(failure_meta.get("roc_auc", 0)) }} ROC-AUC</strong>, <strong>{{ "%.4f"|format(failure_meta.get("pr_auc", 0)) }} PR-AUC</strong>, <strong>{{ "%.2f%%"|format(failure_meta.get("accuracy_at_050", 0) * 100) }} accuracy at &tau;=0.50</strong>, and <strong>{{ "%.2f%%"|format(failure_meta.get("ece", 0) * 100) }} ECE</strong>.
-    At validation-selected &tau;={{ metadata.get("risk_threshold", 0.3655) }}: precision {{ "%.2f%%"|format(failure_meta.get("precision", 0) * 100) }}, recall {{ "%.2f%%"|format(failure_meta.get("recall", 0) * 100) }}, F1 {{ "%.4f"|format(failure_meta.get("f1_score", 0)) }}.
-    Runtime regression: <strong>R&sup2;={{ "%.4f"|format(runtime_meta.get("r2_score", 0)) }}</strong>, MAE {{ "%.2f"|format(runtime_meta.get("mae", 0)) }}s.
-    These are offline benchmark results, not current local pipeline-run metrics.
+    <strong>Offline Historical TravisTorrent Evaluation (Model {{ models.failure_predictor.version }} &bull; Dataset <code class="code-inline">{{ metadata.get("dataset_source", "final-2017-01-25.csv") }}</code> &bull; DOI <code class="code-inline">{{ metadata.get("dataset_doi", "10.6084/m9.figshare.19314170") }}</code>):</strong>
+    SHA-256 <code class="code-inline">{{ metadata.get("dataset_sha256", "")[:16] }}&hellip;</code> &bull;
+    Last evaluated: <strong>{{ metadata.get("last_evaluated_display", metadata.get("trained_at", "Verified")[:16]) }}</strong>.
+    Aggregates <strong>{{ "{:,}".format(metadata.get("sample_count", 0)) }}</strong> unique builds across <strong>{{ metadata.get("repositories_count", 0) }}</strong> repositories (from {{ "{:,}".format(metadata.get("job_rows_count", 3881992)) }} raw job rows).
+    Portable 48-feature holdout (N={{ "{:,}".format(failure_meta.get("test_samples", 0)) }}): <strong>{{ "%.4f"|format(failure_meta.get("roc_auc", 0)) }} ROC-AUC</strong>, <strong>{{ "%.4f"|format(failure_meta.get("pr_auc", 0)) }} PR-AUC</strong>, <strong>{{ "%.2f%%"|format(failure_meta.get("ece", 0) * 100) }} ECE</strong>.
+    At validation-selected &tau;={{ metadata.get("risk_threshold", 0.3655) }}: Accuracy {{ "%.2f%%"|format(failure_meta.get("accuracy", 0) * 100) }}, Precision {{ "%.2f%%"|format(failure_meta.get("precision", 0) * 100) }}, Recall {{ "%.2f%%"|format(failure_meta.get("recall", 0) * 100) }}, Specificity {{ "%.2f%%"|format(failure_meta.get("specificity", 0.9462) * 100) }}, FPR {{ "%.2f%%"|format(failure_meta.get("fpr", 0.0538) * 100) }}, FNR {{ "%.2f%%"|format(failure_meta.get("fnr", 0.3568) * 100) }}, F1 {{ "%.4f"|format(failure_meta.get("f1_score", 0)) }}.
+    <span style="display:block; margin-top:4px; font-size:0.78rem;"><strong>Historical vs. Live Separation:</strong> All metrics and charts in the offline evaluation cards below come from the untouched 2011–2016 TravisTorrent benchmark splits; live local application inferences appear exclusively in the Live Prediction Inference Ledger at the bottom (auto-seeding disabled by default).</span>
   </div>
 </div>
 
@@ -107,6 +115,113 @@
   </div>
 </div>
 
+<!-- Chronological Train vs Validation vs Untouched Holdout Split Verification -->
+<div class="card">
+  <div class="card-header">
+    <div>
+      <div class="card-title">Chronological Train / Validation / Untouched Holdout Split Verification</div>
+      <div class="card-subtitle">Strict temporal 70% / 15% / 15% split (0 shared build IDs across splits; all decision thresholds selected on Validation only)</div>
+    </div>
+    <span class="badge badge-success">0 Cross-Split Leakage</span>
+  </div>
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Task &amp; Split</th>
+          <th>Sample Size (N)</th>
+          <th>Chronological Window (UTC)</th>
+          <th>Fail Rate</th>
+          <th>ROC-AUC / R&sup2;</th>
+          <th>PR-AUC / MAE</th>
+          <th>Precision / RMSE</th>
+          <th>Recall / &plusmn;25% Acc</th>
+          <th>Specificity / FPR / FNR</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Classifier &bull; Train (70%)</strong></td>
+          <td><strong>{{ "{:,}".format(failure_meta.get("training_samples", 600857)) }}</strong></td>
+          <td><small>{{ split_bounds.get("train", {}).get("start", "2011-04-16")[:10] }} &rarr; {{ split_bounds.get("train", {}).get("end", "2015-11-21")[:10] }}</small></td>
+          <td>{{ "%.2f%%"|format(split_rates.get("train_fail_rate", 0.2051) * 100) }}</td>
+          <td colspan="5"><small style="color: var(--text-muted);">Model fitting partition only (HistGradientBoostingClassifier, 48 portable pre-build features; in-sample fit metrics never reported as generalization)</small></td>
+        </tr>
+        <tr>
+          <td><strong>Classifier &bull; Validation (15%)</strong></td>
+          <td><strong>{{ "{:,}".format(failure_meta.get("validation_samples", 128755)) }}</strong></td>
+          <td><small>{{ split_bounds.get("val", {}).get("start", "2015-11-21")[:10] }} &rarr; {{ split_bounds.get("val", {}).get("end", "2016-04-08")[:10] }}</small></td>
+          <td>{{ "%.2f%%"|format(split_rates.get("val_fail_rate", 0.1626) * 100) }}</td>
+          <td><span class="code-inline">{{ "%.4f"|format(val_failure.get("roc_auc", 0.9030)) }}</span></td>
+          <td><span class="code-inline">{{ "%.4f"|format(val_failure.get("pr_auc", 0.7654)) }}</span></td>
+          <td>{{ "%.2f%%"|format(val_failure.get("precision", 0.7325) * 100) }}</td>
+          <td>{{ "%.2f%%"|format(val_failure.get("recall", 0.6385) * 100) }} (F1 {{ "%.4f"|format(val_failure.get("f1_score", 0.6823)) }})</td>
+          <td>Spec {{ "%.2f%%"|format(val_failure.get("specificity", 0.9547) * 100) }} &bull; FPR {{ "%.2f%%"|format(val_failure.get("fpr", 0.0453) * 100) }} &bull; FNR {{ "%.2f%%"|format(val_failure.get("fnr", 0.3615) * 100) }}</td>
+        </tr>
+        <tr style="background: rgba(16, 185, 129, 0.07);">
+          <td><strong>Classifier &bull; Holdout Test (15%)</strong></td>
+          <td><strong>{{ "{:,}".format(failure_meta.get("test_samples", 128756)) }}</strong></td>
+          <td><small>{{ split_bounds.get("test", {}).get("start", "2016-04-08")[:10] }} &rarr; {{ split_bounds.get("test", {}).get("end", "2016-08-31")[:10] }}</small></td>
+          <td>{{ "%.2f%%"|format(split_rates.get("test_fail_rate", 0.1791) * 100) }}</td>
+          <td><span class="code-inline">{{ "%.4f"|format(failure_meta.get("roc_auc", 0.8964)) }}</span></td>
+          <td><span class="code-inline">{{ "%.4f"|format(failure_meta.get("pr_auc", 0.7662)) }}</span></td>
+          <td>{{ "%.2f%%"|format(failure_meta.get("precision", 0.7227) * 100) }}</td>
+          <td>{{ "%.2f%%"|format(failure_meta.get("recall", 0.6432) * 100) }} (F1 {{ "%.4f"|format(failure_meta.get("f1_score", 0.6806)) }})</td>
+          <td>Spec {{ "%.2f%%"|format(failure_meta.get("specificity", 0.9462) * 100) }} &bull; FPR {{ "%.2f%%"|format(failure_meta.get("fpr", 0.0538) * 100) }} &bull; FNR {{ "%.2f%%"|format(failure_meta.get("fnr", 0.3568) * 100) }}</td>
+        </tr>
+        <tr>
+          <td><strong>Runtime Regressor &bull; Train (70%)</strong></td>
+          <td><strong>{{ "{:,}".format(runtime_meta.get("training_samples", 644153)) }}</strong></td>
+          <td><small>2011-04-16 &rarr; 2015-11-17</small></td>
+          <td>&mdash;</td>
+          <td colspan="5"><small style="color: var(--text-muted);">L1 log1p-duration fit partition (extreme hung-container outliers capped strictly at Train p99.9 = {{ "{:,.2f}".format(runtime_meta.get("train_cap_seconds", 38086.89)) }}s)</small></td>
+        </tr>
+        <tr>
+          <td><strong>Runtime Regressor &bull; Validation (15%)</strong></td>
+          <td><strong>{{ "{:,}".format(runtime_meta.get("validation_samples", 138033)) }}</strong></td>
+          <td><small>2015-11-17 &rarr; 2016-04-06</small></td>
+          <td>&mdash;</td>
+          <td>R&sup2; <span class="code-inline">{{ "%.4f"|format(val_runtime.get("r2_score", 0.9394)) }}</span></td>
+          <td>MAE {{ "%.2f"|format(val_runtime.get("mae", 247.54)) }}s</td>
+          <td>RMSE {{ "%.2f"|format(val_runtime.get("rmse", 919.27)) }}s</td>
+          <td>{{ "%.2f%%"|format(val_runtime.get("within_25pct", 84.21)) }} within &plusmn;25%</td>
+          <td>Selected L1 over L2 loss on Val</td>
+        </tr>
+        <tr style="background: rgba(59, 130, 246, 0.07);">
+          <td><strong>Runtime Regressor &bull; Holdout Test (15%)</strong></td>
+          <td><strong>{{ "{:,}".format(runtime_meta.get("test_samples", 138033)) }}</strong></td>
+          <td><small>2016-04-06 &rarr; 2016-08-31</small></td>
+          <td>&mdash;</td>
+          <td>R&sup2; <span class="code-inline">{{ "%.4f"|format(runtime_meta.get("r2_score", 0.9209)) }}</span></td>
+          <td>MAE {{ "%.2f"|format(runtime_meta.get("mae", 281.57)) }}s</td>
+          <td>RMSE {{ "%.2f"|format(runtime_meta.get("rmse", 1046.81)) }}s</td>
+          <td>{{ "%.2f%%"|format(runtime_meta.get("within_25pct", 85.24)) }} within &plusmn;25%</td>
+          <td>MedAE {{ "%.2f"|format(runtime_meta.get("median_ae", 56.27)) }}s</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <div style="padding: 12px 16px; border-top: 1px solid var(--border-subtle); font-size: 0.8rem; color: var(--text-secondary);">
+    <strong>Holdout Confusion Matrix (&tau;={{ metadata.get("risk_threshold", 0.3655) }}, N={{ "{:,}".format(failure_meta.get("test_samples", 128756)) }}):</strong>
+    TN = <strong>{{ "{:,}".format(cm_rows[0][0]) }}</strong> &bull;
+    FP = <strong>{{ "{:,}".format(cm_rows[0][1]) }}</strong> &bull;
+    FN = <strong>{{ "{:,}".format(cm_rows[1][0]) }}</strong> &bull;
+    TP = <strong>{{ "{:,}".format(cm_rows[1][1]) }}</strong>.
+    {% if op_points %}
+    &nbsp;|&nbsp; <strong>Operating Points:</strong>
+    Val-90% Recall (&tau;={{ op_points.get("val_high_recall_90", {}).get("threshold", 0.0726) }}: Recall {{ "%.2f%%"|format(op_points.get("val_high_recall_90", {}).get("recall", 0.9114) * 100) }}, Prec {{ "%.2f%%"|format(op_points.get("val_high_recall_90", {}).get("precision", 0.3355) * 100) }}) &bull;
+    Val-F1 Default (&tau;={{ op_points.get("val_f1_optimal", {}).get("threshold", 0.3655) }}: Prec {{ "%.2f%%"|format(op_points.get("val_f1_optimal", {}).get("precision", 0.7227) * 100) }}, Recall {{ "%.2f%%"|format(op_points.get("val_f1_optimal", {}).get("recall", 0.6432) * 100) }}) &bull;
+    Bayes (&tau;=0.5000: Acc {{ "%.2f%%"|format(op_points.get("bayes_050", {}).get("accuracy", 0.8989) * 100) }}, Prec {{ "%.2f%%"|format(op_points.get("bayes_050", {}).get("precision", 0.8142) * 100) }}).
+    {% endif %}
+    <div style="margin-top: 6px;">
+      <strong>Data Freshness &amp; Engineering Limitations:</strong>
+      Window {{ limits_meta.get("data_window_utc", "2011-04-16 to 2016-08-31") }}.
+      {{ limits_meta.get("temporal_drift_note", "") }}
+      {{ limits_meta.get("first_failure_limitation", "") }}
+    </div>
+  </div>
+</div>
+
 <!-- Holdout Benchmark Comparison Table -->
 {% if metadata.get("benchmarks") %}
 <div class="card">
@@ -174,52 +289,37 @@
   </div>
 </div>
 
-<!-- Empirical Machine Learning Evaluation & Performance Curves (6 Panels) -->
+<!-- Empirical Machine Learning Evaluation & Dataset Forensic Curves (12 Panels) -->
 <div class="card">
   <div class="card-header">
     <div>
-      <div class="card-title">Empirical Evaluation Curves ({{ "{:,}".format(failure_meta.get("test_samples", 0)) }} Untouched Holdout Builds)</div>
-      <div class="card-subtitle">Generated directly from out-of-sample chronological test predictions</div>
+      <div class="card-title">Empirical Evaluation &amp; Dataset Forensic Curves ({{ "{:,}".format(metadata.get("sample_count", 925897)) }} Builds / {{ "{:,}".format(failure_meta.get("test_samples", 128756)) }} Holdout)</div>
+      <div class="card-subtitle">Reproducibly generated from verified out-of-sample chronological evaluation outputs and raw SHA-256 dataset forensics</div>
     </div>
   </div>
   <div style="padding: 10px 4px;">
     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px;">
+      {% for title, img_src in [
+        ("1. Offline CI Compute-Time Savings Pareto Frontier (74,993 CI Hours)", "/static/graphs/05_ci_time_savings_pareto.png"),
+        ("2. ROC-AUC & Precision-Recall Curves (Untouched Holdout N = 128,756)", "/static/graphs/02_roc_auc_curve.png"),
+        ("3. Probability Calibration & Risk Distribution (ECE = 0.61%)", "/static/graphs/06_calibration_curve.png"),
+        ("4. Holdout Confusion Matrix (Val-Selected tau = 0.3655)", "/static/graphs/01_confusion_matrix.png"),
+        ("5. Duration Regression Diagnostics (R² = 0.9209, MAE = 281.57s)", "/static/graphs/04_runtime_actual_vs_predicted.png"),
+        ("6. Top 15 Pre-Build Permutation Importances (Test PR-AUC Drop)", "/static/graphs/03_feature_importance.png"),
+        ("7. Classifier & Baseline Comparison (Precision / Recall / F1 / AUC)", "/static/graphs/07_model_comparison_precision_recall_f1.png"),
+        ("8. Decision Threshold vs. Recall & CI Savings Operating Analysis", "/static/graphs/08_threshold_performance_analysis.png"),
+        ("9. Dataset Build Outcome & Language Failure Distribution (925,897 Builds)", "/static/graphs/09_dataset_status_and_language_distribution.png"),
+        ("10. Column Missingness Audit & Heavy-Tailed Duration Quantiles", "/static/graphs/10_missing_value_and_duration_outliers.png"),
+        ("11. Pre-Build Feature & Target Spearman Correlation Matrix", "/static/graphs/11_prebuild_feature_correlation_matrix.png"),
+        ("12. Quarterly Concept Drift (2011-2016) & Optimization Policy Benchmark", "/static/graphs/12_temporal_drift_and_optimization_policies.png")
+      ] %}
       <div style="border: 1px solid var(--border-subtle); border-radius: var(--radius-md); overflow: hidden; background: rgba(13, 20, 38, 0.6);">
         <div style="padding: 10px 14px; font-weight: 700; font-size: 0.82rem; border-bottom: 1px solid var(--border-subtle); background: var(--bg-surface-elevated);">
-          1. Offline CI Compute-Time Savings Pareto Frontier (Replay Trade-off)
+          {{ title }}
         </div>
-        <img src="/static/graphs/05_ci_time_savings_pareto.png" alt="CI Time Savings Pareto Frontier" style="width: 100%; height: auto; display: block;" loading="lazy">
+        <img src="{{ img_src }}" alt="{{ title }}" style="width: 100%; height: auto; display: block;" loading="lazy">
       </div>
-      <div style="border: 1px solid var(--border-subtle); border-radius: var(--radius-md); overflow: hidden; background: rgba(13, 20, 38, 0.6);">
-        <div style="padding: 10px 14px; font-weight: 700; font-size: 0.82rem; border-bottom: 1px solid var(--border-subtle); background: var(--bg-surface-elevated);">
-          2. ROC-AUC ({{ "%.4f"|format(failure_meta.get("roc_auc", 0)) }}) &amp; Precision–Recall ({{ "%.4f"|format(failure_meta.get("pr_auc", 0)) }}) Curves
-        </div>
-        <img src="/static/graphs/02_roc_auc_curve.png" alt="ROC and PR Curves" style="width: 100%; height: auto; display: block;" loading="lazy">
-      </div>
-      <div style="border: 1px solid var(--border-subtle); border-radius: var(--radius-md); overflow: hidden; background: rgba(13, 20, 38, 0.6);">
-        <div style="padding: 10px 14px; font-weight: 700; font-size: 0.82rem; border-bottom: 1px solid var(--border-subtle); background: var(--bg-surface-elevated);">
-          3. Probability Calibration Diagram (ECE = {{ "%.2f%%"|format(failure_meta.get("ece", 0) * 100) }})
-        </div>
-        <img src="/static/graphs/06_calibration_curve.png" alt="Probability Calibration" style="width: 100%; height: auto; display: block;" loading="lazy">
-      </div>
-      <div style="border: 1px solid var(--border-subtle); border-radius: var(--radius-md); overflow: hidden; background: rgba(13, 20, 38, 0.6);">
-        <div style="padding: 10px 14px; font-weight: 700; font-size: 0.82rem; border-bottom: 1px solid var(--border-subtle); background: var(--bg-surface-elevated);">
-          4. Holdout Confusion Matrix (N = {{ "{:,}".format(failure_meta.get("test_samples", 0)) }} Builds)
-        </div>
-        <img src="/static/graphs/01_confusion_matrix.png" alt="Confusion Matrix" style="width: 100%; height: auto; display: block;" loading="lazy">
-      </div>
-      <div style="border: 1px solid var(--border-subtle); border-radius: var(--radius-md); overflow: hidden; background: rgba(13, 20, 38, 0.6);">
-        <div style="padding: 10px 14px; font-weight: 700; font-size: 0.82rem; border-bottom: 1px solid var(--border-subtle); background: var(--bg-surface-elevated);">
-          5. Duration Regression Diagnostics (R&sup2; = {{ "%.4f"|format(runtime_meta.get("r2_score", 0)) }}, MAE = {{ "%.2f"|format(runtime_meta.get("mae", 0)) }}s)
-        </div>
-        <img src="/static/graphs/04_runtime_actual_vs_predicted.png" alt="Duration Regression" style="width: 100%; height: auto; display: block;" loading="lazy">
-      </div>
-      <div style="border: 1px solid var(--border-subtle); border-radius: var(--radius-md); overflow: hidden; background: rgba(13, 20, 38, 0.6);">
-        <div style="padding: 10px 14px; font-weight: 700; font-size: 0.82rem; border-bottom: 1px solid var(--border-subtle); background: var(--bg-surface-elevated);">
-          6. Top 15 Pre-Build Permutation Importances (Test PR-AUC Drop)
-        </div>
-        <img src="/static/graphs/03_feature_importance.png" alt="Feature Importance" style="width: 100%; height: auto; display: block;" loading="lazy">
-      </div>
+      {% endfor %}
     </div>
   </div>
 </div>

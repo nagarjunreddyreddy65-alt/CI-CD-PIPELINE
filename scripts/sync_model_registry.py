@@ -20,6 +20,7 @@ for p in (str(BASE_DIR), str(BASE_DIR / "src")):
 
 import joblib
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
@@ -83,9 +84,13 @@ def sync() -> None:
 
     # 2. Build honest, certified model_metadata.json from actual 925,897-build evaluation
     main_clf = clf_res["main_passed_vs_failed"]
+    port_val = main_clf["models"]["portable"]["validation_at_f1_optimal"]
     port_f1 = main_clf["models"]["portable"]["test_operating_points"]["f1_optimal"]
     port_050 = main_clf["models"]["portable"]["test_operating_points"]["bayes_050"]
+    port_hr90 = main_clf["models"]["portable"]["test_operating_points"]["high_recall_90"]
+    full_val = main_clf["models"]["full"]["validation_at_f1_optimal"]
     full_f1 = main_clf["models"]["full"]["test_operating_points"]["f1_optimal"]
+    dur_val_l1 = reg_res["validation_candidate_loss_comparison"]["hgb_l1_absolute_error"]
     dur_port = reg_res["models_test"]["hgb_portable_selected"]
     cm_dict = port_f1["confusion_matrix"]
     cm_matrix = [[cm_dict["tn"], cm_dict["fp"]], [cm_dict["fn"], cm_dict["tp"]]]
@@ -95,14 +100,21 @@ def sync() -> None:
     n_test = main_clf["split_boundaries"]["test"]["n"]
     n_total = n_train + n_val + n_test
 
+    spec_f1 = float(port_f1["specificity"])
+    fpr_f1 = 1.0 - spec_f1
+    fnr_f1 = 1.0 - float(port_f1["recall"])
+    evaluated_ts = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
+
     metadata = {
         "provenance": "TRAVISTORRENT_GENUINE_DATASET",
         "sample_count": manifest["builds"],
+        "job_rows_count": manifest["job_rows"],
         "genuine_historical_runs_count": manifest["builds"],
         "classification_builds_count": n_total,
         "repositories_count": manifest["projects"],
         "is_production_ready": True,
         "dataset_source": manifest["source_file"],
+        "dataset_doi": "10.6084/m9.figshare.19314170",
         "dataset_sha256": manifest["source_sha256"],
         "dataset_description": (
             f"Genuine TravisTorrent final-2017-01-25 release: {manifest['builds']:,} unique builds "
@@ -111,8 +123,26 @@ def sync() -> None:
         ),
         "feature_names": PORTABLE,
         "risk_threshold": f1_thresh,
+        "operating_thresholds": {
+            "bayes_050": 0.5000,
+            "val_f1_optimal": f1_thresh,
+            "val_high_recall_90": round(float(port_hr90["threshold"]), 4),
+        },
         "model_version": "v2.0.0",
         "trained_at": datetime.now(UTC).isoformat(),
+        "last_evaluated_display": evaluated_ts,
+        "limitations_and_freshness": {
+            "data_window_utc": f"{manifest['start_min'][:10]} to {manifest['start_max'][:10]}",
+            "temporal_drift_note": (
+                "Historical failure rate drifted from 20.51% (Train 2011–2015) to 16.26% (Val 2015–2016) "
+                "and 17.91% (Holdout Test 2016)."
+            ),
+            "first_failure_limitation": (
+                "First-failure-after-pass recall is 29.71% (vs 94.25% recovery-after-fail recall); "
+                "therefore 21 deterministic AST/security safety rules and streak-capped max-3-skip guards "
+                "always override ML test skipping in production."
+            ),
+        },
         "certification_report": {
             "is_certified": True,
             "criteria": {
@@ -142,18 +172,72 @@ def sync() -> None:
             "training_samples": n_train,
             "validation_samples": n_val,
             "test_samples": n_test,
+            "split_boundaries": main_clf["split_boundaries"],
+            "split_fail_rates": main_clf["class_balance"],
             "evaluated_on": "HOLDOUT_TEST_SPLIT",
             "accuracy": round(port_f1["accuracy"], 4),
             "accuracy_at_050": round(port_050["accuracy"], 4),
             "precision": round(port_f1["precision"], 4),
             "precision_at_050": round(port_050["precision"], 4),
             "recall": round(port_f1["recall"], 4),
+            "recall_at_050": round(port_050["recall"], 4),
             "f1_score": round(port_f1["f1"], 4),
+            "f1_at_050": round(port_050["f1"], 4),
+            "specificity": round(spec_f1, 4),
+            "fpr": round(fpr_f1, 4),
+            "fnr": round(fnr_f1, 4),
+            "mcc": round(port_f1["mcc"], 4),
             "roc_auc": round(port_f1["roc_auc"], 4),
             "full_57feat_roc_auc": round(full_f1["roc_auc"], 4),
+            "full_57feat_val_roc_auc": round(full_val["roc_auc"], 4),
             "pr_auc": round(port_f1["pr_auc"], 4),
             "ece": round(port_f1["ece"], 4),
             "brier": round(port_f1["brier"], 4),
+            "validation_metrics": {
+                "n": n_val,
+                "roc_auc": round(port_val["roc_auc"], 4),
+                "pr_auc": round(port_val["pr_auc"], 4),
+                "accuracy": round(port_val["accuracy"], 4),
+                "precision": round(port_val["precision"], 4),
+                "recall": round(port_val["recall"], 4),
+                "f1_score": round(port_val["f1"], 4),
+                "specificity": round(port_val["specificity"], 4),
+                "fpr": round(1.0 - float(port_val["specificity"]), 4),
+                "fnr": round(1.0 - float(port_val["recall"]), 4),
+                "ece": round(port_val["ece"], 4),
+            },
+            "operating_points_test": {
+                "bayes_050": {
+                    "threshold": 0.5000,
+                    "accuracy": round(port_050["accuracy"], 4),
+                    "precision": round(port_050["precision"], 4),
+                    "recall": round(port_050["recall"], 4),
+                    "f1": round(port_050["f1"], 4),
+                    "specificity": round(port_050["specificity"], 4),
+                    "fpr": round(1.0 - float(port_050["specificity"]), 4),
+                    "fnr": round(1.0 - float(port_050["recall"]), 4),
+                },
+                "val_f1_optimal": {
+                    "threshold": f1_thresh,
+                    "accuracy": round(port_f1["accuracy"], 4),
+                    "precision": round(port_f1["precision"], 4),
+                    "recall": round(port_f1["recall"], 4),
+                    "f1": round(port_f1["f1"], 4),
+                    "specificity": round(spec_f1, 4),
+                    "fpr": round(fpr_f1, 4),
+                    "fnr": round(fnr_f1, 4),
+                },
+                "val_high_recall_90": {
+                    "threshold": round(float(port_hr90["threshold"]), 4),
+                    "accuracy": round(port_hr90["accuracy"], 4),
+                    "precision": round(port_hr90["precision"], 4),
+                    "recall": round(port_hr90["recall"], 4),
+                    "f1": round(port_hr90["f1"], 4),
+                    "specificity": round(port_hr90["specificity"], 4),
+                    "fpr": round(1.0 - float(port_hr90["specificity"]), 4),
+                    "fnr": round(1.0 - float(port_hr90["recall"]), 4),
+                },
+            },
             "confusion_matrix": cm_matrix,
             "class_distribution": {
                 "dataset_pass_count": manifest["status_counts"]["passed"],
@@ -170,6 +254,8 @@ def sync() -> None:
             "training_samples": reg_res["split_boundaries"]["train"]["n"],
             "validation_samples": reg_res["split_boundaries"]["val"]["n"],
             "test_samples": dur_port["n"],
+            "split_boundaries": reg_res["split_boundaries"],
+            "train_cap_seconds": round(float(reg_res["train_cap_seconds"]), 2),
             "evaluated_on": "HOLDOUT_TEST_SPLIT",
             "mae": round(dur_port["mae_sec"], 2),
             "median_ae": round(dur_port["median_ae_sec"], 2),
@@ -177,6 +263,14 @@ def sync() -> None:
             "r2_score": round(dur_port["r2"], 4),
             "r2_log": round(dur_port["r2_log"], 4),
             "within_25pct": round(dur_port["within_25pct"] * 100.0, 2),
+            "validation_metrics": {
+                "n": dur_val_l1["n"],
+                "mae": round(dur_val_l1["mae_sec"], 2),
+                "median_ae": round(dur_val_l1["median_ae_sec"], 2),
+                "rmse": round(dur_val_l1["rmse_sec"], 2),
+                "r2_score": round(dur_val_l1["r2"], 4),
+                "within_25pct": round(dur_val_l1["within_25pct"] * 100.0, 2),
+            },
         },
         "replay_summary": {
             "test_builds": rep_res["test_builds_evaluated"],

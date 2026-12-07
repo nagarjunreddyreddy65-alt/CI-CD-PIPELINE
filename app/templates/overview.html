@@ -44,6 +44,7 @@
     <div class="kpi-trend">
       <span class="badge badge-success" style="font-size: 0.72rem;">{{ kpis.successful_runs }} passed</span>
       <span class="badge badge-failed" style="font-size: 0.72rem;">{{ kpis.failed_runs }} failed</span>
+      <span class="badge badge-neutral" style="font-size: 0.72rem;">Fail rate: {% if kpis.failure_rate_pct is not none %}{{ "%.1f"|format(kpis.failure_rate_pct) }}%{% else %}—{% endif %}</span>
       {% if kpis.aborted_runs > 0 %}
         <span class="badge badge-warning" style="font-size: 0.72rem;">{{ kpis.aborted_runs }} aborted</span>
       {% endif %}
@@ -106,18 +107,23 @@
     </div>
   </div>
 
-  <!-- Estimated Time Saved -->
+  <!-- Actual Measured Time Saved vs Modeled Estimate -->
   <div class="kpi-card success">
     <div class="kpi-header">
-      <span class="kpi-title">Modeled Time Saved</span>
-      <span class="badge badge-neutral">Estimate Only</span>
+      <span class="kpi-title">Actual Time Saved</span>
+      <span class="badge badge-success">{% if kpis.actual_time_saved_sec is not none %}Measured{% else %}Awaiting Baseline{% endif %}</span>
     </div>
     <div class="kpi-value-row">
-      <div class="kpi-value">{{ "%.1f"|format(kpis.time_saved_sec) }}s</div>
+      <div class="kpi-value">{% if kpis.actual_time_saved_sec is not none %}{{ "%.2f"|format(kpis.actual_time_saved_sec) }}s{% else %}—{% endif %}</div>
       <canvas class="kpi-sparkline" data-sparkline="cyan" width="90" height="34"></canvas>
     </div>
     <div class="kpi-trend">
-      <span>{{ kpis.time_saved_basis }}; {{ kpis.optimized_runs }} live optimized plans</span>
+      {% if kpis.actual_time_saved_sec is not none %}
+        <span>Comparable baseline ({{ "%.2f"|format(kpis.measured_baseline_avg_sec) }}s across {{ kpis.measured_full_suite_runs_count }} full runs) vs {{ kpis.measured_optimized_runs_count }} optimized runs</span>
+      {% else %}
+        <span>No comparable measured full-suite + optimized live runs yet</span>
+      {% endif %}
+      &bull; <span style="color: var(--text-muted);">{{ kpis.time_saved_basis }}: {{ "%.1f"|format(kpis.time_saved_sec) }}s</span>
     </div>
   </div>
 </div>
@@ -133,18 +139,18 @@
   </div>
   <div class="kpi-grid">
     <div class="kpi-card info">
-      <div class="kpi-title">Failure Classifier · Portable 48 Features</div>
+      <div class="kpi-title">Failure Classifier &bull; Portable 48 Features ({{ benchmark_meta.get("model_version", "v2.0.0") }})</div>
       <div class="kpi-value" style="font-size:1.45rem;">{{ "%.4f"|format(failure_bench.get("roc_auc", 0)) }} ROC-AUC</div>
-      <div class="kpi-trend">PR-AUC {{ "%.4f"|format(failure_bench.get("pr_auc", 0)) }} &bull; ECE {{ "%.2f%%"|format(failure_bench.get("ece", 0) * 100) }}</div>
-      <div class="kpi-trend">At &tau;={{ "%.4f"|format(benchmark_meta.get("risk_threshold", 0.3655)) }}: Precision {{ "%.2f%%"|format(failure_bench.get("precision", 0) * 100) }}, Recall {{ "%.2f%%"|format(failure_bench.get("recall", 0) * 100) }}, F1 {{ "%.4f"|format(failure_bench.get("f1_score", 0)) }}</div>
-      <div class="kpi-trend">Holdout N={{ failure_bench.get("test_samples", 0) }}</div>
+      <div class="kpi-trend">PR-AUC {{ "%.4f"|format(failure_bench.get("pr_auc", 0)) }} &bull; ECE {{ "%.2f%%"|format(failure_bench.get("ece", 0) * 100) }} &bull; Spec {{ "%.2f%%"|format(failure_bench.get("specificity", 0.9462) * 100) }}</div>
+      <div class="kpi-trend">At &tau;={{ "%.4f"|format(benchmark_meta.get("risk_threshold", 0.3655)) }}: Prec {{ "%.2f%%"|format(failure_bench.get("precision", 0) * 100) }}, Rec {{ "%.2f%%"|format(failure_bench.get("recall", 0) * 100) }}, F1 {{ "%.4f"|format(failure_bench.get("f1_score", 0)) }}, FPR {{ "%.2f%%"|format(failure_bench.get("fpr", 0.0538) * 100) }}</div>
+      <div class="kpi-trend">Splits: Train N={{ "{:,}".format(failure_bench.get("training_samples", 600857)) }} &bull; Val N={{ "{:,}".format(failure_bench.get("validation_samples", 128755)) }} &bull; Holdout N={{ "{:,}".format(failure_bench.get("test_samples", 128756)) }}</div>
     </div>
     <div class="kpi-card info">
-      <div class="kpi-title">Runtime Regressor · Portable</div>
+      <div class="kpi-title">Runtime Regressor &bull; L1 Log-Duration</div>
       <div class="kpi-value" style="font-size:1.45rem;">R&sup2; {{ "%.4f"|format(runtime_bench.get("r2_score", 0)) }}</div>
       <div class="kpi-trend">MAE {{ "%.2f"|format(runtime_bench.get("mae", 0)) }} sec &bull; RMSE {{ "%.2f"|format(runtime_bench.get("rmse", 0)) }} sec</div>
       <div class="kpi-trend">{{ "%.2f"|format(runtime_bench.get("within_25pct", 0)) }}% predictions within &plusmn;25%</div>
-      <div class="kpi-trend">Holdout N={{ runtime_bench.get("test_samples", 0) }}</div>
+      <div class="kpi-trend">Splits: Train N={{ "{:,}".format(runtime_bench.get("training_samples", 644153)) }} &bull; Val N={{ "{:,}".format(runtime_bench.get("validation_samples", 138033)) }} &bull; Holdout N={{ "{:,}".format(runtime_bench.get("test_samples", 138033)) }}</div>
     </div>
     <div class="kpi-card success">
       <div class="kpi-title">Streak-capped CI Replay · Portable</div>

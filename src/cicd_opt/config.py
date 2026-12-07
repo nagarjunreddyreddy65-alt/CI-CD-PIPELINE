@@ -1,6 +1,7 @@
-"""Configuration loading and path resolution."""
+"""Configuration loading and portable path resolution."""
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -21,10 +22,30 @@ class Config:
 
     @property
     def raw_csv(self) -> Path:
-        return self._path("raw_csv")
+        env_csv = os.environ.get("TRAVISTORRENT_RAW_CSV")
+        if env_csv:
+            return Path(env_csv).expanduser().resolve()
+        configured = self._path("raw_csv")
+        if configured.exists():
+            return configured
+        gz_sibling = configured.with_name(configured.name + ".gz")
+        if gz_sibling.exists():
+            return gz_sibling
+        for candidate in (
+            REPO_ROOT / "data" / "raw" / "final-2017-01-25.csv",
+            REPO_ROOT / "data" / "raw" / "final-2017-01-25.csv.gz",
+            Path.home() / "data" / "raw" / "final-2017-01-25.csv",
+            Path.home() / "data" / "raw" / "final-2017-01-25.csv.gz",
+        ):
+            if candidate.exists():
+                return candidate.resolve()
+        return configured
 
     @property
     def data_dir(self) -> Path:
+        env_dir = os.environ.get("TRAVISTORRENT_DATA_DIR")
+        if env_dir:
+            return Path(env_dir).expanduser().resolve()
         return self._path("data_dir")
 
     @property

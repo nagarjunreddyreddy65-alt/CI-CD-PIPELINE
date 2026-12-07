@@ -14,6 +14,7 @@ from cicd_opt.features import build_features
 from cicd_opt.plots import generate_all_plots
 from cicd_opt.regress import train_and_evaluate_regression
 from cicd_opt.replay import run_ci_optimization_replay
+from cicd_opt.runtime.collect import record_run_to_history
 from cicd_opt.runtime.predict import predict_for_repo
 
 
@@ -38,6 +39,17 @@ def main(argv: list[str] | None = None) -> int:
     p_pred.add_argument("--history", type=str, default=None, help="Optional JSON history ledger")
     p_pred.add_argument("--out", type=str, default="risk.json", help="Output JSON path")
     p_pred.add_argument("--max-skips", type=int, default=3, help="Max consecutive fast-path skips")
+    p_pred.add_argument("--min-history", type=int, default=3, help="Minimum prior completed builds required before allowing fast-path skips")
+
+    p_rec = sub.add_parser("record-run", help="Record a completed or fast-path CI run into the persistent history ledger")
+    p_rec.add_argument("repo", nargs="?", default=".", help="Path to Git repository")
+    p_rec.add_argument("--history", type=str, required=True, help="Path to persistent JSON history ledger")
+    p_rec.add_argument("--status", choices=["passed", "failed", "errored", "skipped"], required=True)
+    p_rec.add_argument("--duration", type=float, default=None, help="Measured CI execution duration in seconds")
+    p_rec.add_argument("--decision", type=str, default="RUN_FULL", help="ML gate decision (RUN_FULL or FAST_PATH_SKIP_HEAVY)")
+    p_rec.add_argument("--failure-probability", type=float, default=None, help="Predicted failure probability")
+    p_rec.add_argument("--branch", type=str, default=None, help="Optional branch override")
+    p_rec.add_argument("--project", type=str, default=None, help="Optional project override")
 
     args = parser.parse_args(argv)
     cfg = load_config(args.config, raw_csv=getattr(args, "raw_csv", None))
@@ -93,7 +105,21 @@ def main(argv: list[str] | None = None) -> int:
             output_json=Path(args.out) if args.out else None,
             mode=args.mode,
             max_consecutive_skips=args.max_skips,
+            min_history_builds=args.min_history,
         )
         print(json.dumps(res, indent=2))
+
+    if args.cmd == "record-run":
+        entry = record_run_to_history(
+            repo=Path(args.repo),
+            history_path=Path(args.history),
+            tr_status=args.status,
+            duration=args.duration,
+            decision=args.decision,
+            failure_probability=args.failure_probability,
+            branch=args.branch,
+            project_name=args.project,
+        )
+        print(json.dumps(entry, indent=2))
 
     return 0

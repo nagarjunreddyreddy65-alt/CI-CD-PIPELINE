@@ -96,16 +96,16 @@ def init_db():
                 )
             )
 
-    # Identify historical rows inserted by the known bootstrap seeder.
-    true_literal = "TRUE" if dialect == "postgresql" else "1"
+    # Identify historical rows inserted by the known bootstrap seeder using parameterized query.
     with engine.begin() as connection:
         connection.execute(
             text(
-                f"UPDATE pipeline_runs SET is_seeded = {true_literal} "
+                "UPDATE pipeline_runs SET is_seeded = :is_seeded "
                 "WHERE workflow_name = 'Autonomous CI Pipeline' "
                 "AND repository_id IN (SELECT id FROM repositories "
                 "WHERE name = 'AutonomousDevOps/CI-CD-OPTIMIZATION')"
-            )
+            ),
+            {"is_seeded": True},
         )
 
 

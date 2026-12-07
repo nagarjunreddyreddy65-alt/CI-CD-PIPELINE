@@ -77,15 +77,15 @@ async def lifespan(app: FastAPI):
         logger.warning(f"⚠️ Model preload notice: {e}")
         app.state.model_manager = None
 
-    # Auto-seed initial benchmark runs in local development when database is empty
-    if settings.ENVIRONMENT != "testing":
+    # Optional opt-in demo scenario seeding (disabled by default to keep live tables pure)
+    if settings.AUTO_SEED_DEMO_RUNS and settings.ENVIRONMENT != "testing":
         try:
             from app.database.seed import ensure_seeded_telemetry
             from app.database.session import SessionLocal
 
             with SessionLocal() as db_session:
                 ensure_seeded_telemetry(db_session)
-        except Exception as e:
+        except (SQLAlchemyError, OSError, ValueError, RuntimeError) as e:
             logger.warning(f"⚠️ Initial telemetry seed notice: {e}")
 
     yield

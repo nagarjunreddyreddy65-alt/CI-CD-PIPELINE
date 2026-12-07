@@ -20,5 +20,5 @@ def split_boundaries(df: pd.DataFrame, split: pd.Series, time_col: str = "starte
     out = {}
     for name in ("train", "val", "test"):
         t = df.loc[split == name, time_col]
-        out[name] = {"n": int(len(t)), "start": str(t.min()), "end": str(t.max())}
+        out[name] = {"n": len(t), "start": str(t.min()), "end": str(t.max())}
     return out

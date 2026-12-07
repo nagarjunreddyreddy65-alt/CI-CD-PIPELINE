@@ -1,0 +1,699 @@
+{
+  "verified_at": "2026-12-07T12:30:15.324270+00:00",
+  "dataset_identity": {
+    "name": "TravisTorrent (final-2017-01-25)",
+    "official_doi": "10.6084/m9.figshare.19314170",
+    "official_url": "https://figshare.com/articles/dataset/TravisTorrent/19314170",
+    "loaded_filename": "final-2017-01-25.csv.gz",
+    "uncompressed_bytes": 3556324060,
+    "uncompressed_sha256": "53c609755818de02a016077927e9829d7765e182dd3d3b1cd8c550c7f0ea75ed",
+    "expected_official_sha256": "53c609755818de02a016077927e9829d7765e182dd3d3b1cd8c550c7f0ea75ed",
+    "sha256_verified": true,
+    "compressed_bytes": 264607174,
+    "compressed_sha256": "d04ad99ddfb2220ca8d7e7fdae63820a853d2b4a022705d46550691471fee0dc"
+  },
+  "schema_audit": {
+    "raw_column_count": 66,
+    "pre_build_and_label_columns_read": 34,
+    "excluded_post_build_tr_log_columns_count": 17,
+    "excluded_post_build_tr_log_columns": [
+      "tr_log_lan",
+      "tr_log_status",
+      "tr_log_setup_time",
+      "tr_log_analyzer",
+      "tr_log_frameworks",
+      "tr_log_bool_tests_ran",
+      "tr_log_bool_tests_failed",
+      "tr_log_num_tests_ok",
+      "tr_log_num_tests_failed",
+      "tr_log_num_tests_run",
+      "tr_log_num_tests_skipped",
+      "tr_log_num_test_suites_run",
+      "tr_log_num_test_suites_ok",
+      "tr_log_num_test_suites_failed",
+      "tr_log_tests_failed",
+      "tr_log_testduration",
+      "tr_log_buildduration"
+    ],
+    "excluded_100pct_null_columns": [
+      "gh_num_commits_in_push"
+    ]
+  },
+  "aggregation_integrity": {
+    "raw_job_rows": 3881992,
+    "unique_builds": 925897,
+    "mean_jobs_per_build": 4.1927,
+    "conflicting_job_status_builds": 0,
+    "duplicate_build_ids_after_collapse": 0,
+    "unparseable_timestamps_dropped": 0,
+    "duplicate_project_commit_rebuilds": 93176,
+    "repositories_count": 948,
+    "date_range_utc": {
+      "min": "2011-04-16 11:24:39+00:00",
+      "max": "2016-08-31 23:59:27+00:00"
+    }
+  },
+  "distributions": {
+    "status_counts": {
+      "passed": 691164,
+      "failed": 167204,
+      "errored": 64256,
+      "canceled": 3272,
+      "started": 1
+    },
+    "language_counts_all_builds": {
+      "python": 338176,
+      "ruby": 273220,
+      "java": 200561,
+      "go": 113940
+    },
+    "language_fail_rates_passed_vs_failed": {
+      "go": {
+        "builds_passed_or_failed": 107291,
+        "fail_rate": 0.1352
+      },
+      "java": {
+        "builds_passed_or_failed": 180536,
+        "fail_rate": 0.2072
+      },
+      "python": {
+        "builds_passed_or_failed": 318390,
+        "fail_rate": 0.1916
+      },
+      "ruby": {
+        "builds_passed_or_failed": 252151,
+        "fail_rate": 0.2154
+      }
+    },
+    "event_type_fail_rates": {
+      "pull_request": {
+        "count": 154053,
+        "fail_rate": 0.164
+      },
+      "branch_push": {
+        "count": 704315,
+        "fail_rate": 0.2015
+      }
+    },
+    "builds_per_repository_summary": {
+      "min": 1,
+      "p25": 158.0,
+      "median": 489.0,
+      "mean": 976.68,
+      "p75": 1233.5,
+      "p95": 3130.6,
+      "max": 17170
+    }
+  },
+  "duration_quality": {
+    "missing_count": 497,
+    "zero_or_negative_count": 629,
+    "total_invalid_or_missing": 1126,
+    "valid_positive_builds": 924771,
+    "quantiles_seconds": {
+      "min": 1.0,
+      "p10": 80.0,
+      "p25": 208.0,
+      "p50": 602.0,
+      "p75": 1551.0,
+      "p90": 3849.0,
+      "p95": 6903.5,
+      "p99": 18218.0,
+      "p999": 41165.92,
+      "max": 3621826.0
+    },
+    "train_p999_cap_seconds": 38086.89,
+    "cleaning_justification": "1,126 non-positive/missing durations (0.12%) are excluded from log1p regression; extreme hung-container outliers up to 3,621,826s (~41.9 days) are capped strictly at the training-split 99.9th percentile (38,086.89s) during fit without touching raw data."
+  },
+  "missingness_by_column": {
+    "tr_build_id": {
+      "missing_count": 0,
+      "missing_pct": 0.0
+    },
+    "tr_build_number": {
+      "missing_count": 0,
+      "missing_pct": 0.0
+    },
+    "tr_prev_build": {
+      "missing_count": 283812,
+      "missing_pct": 30.6527
+    },
+    "gh_project_name": {
+      "missing_count": 0,
+      "missing_pct": 0.0
+    },
+    "gh_lang": {
+      "missing_count": 0,
+      "missing_pct": 0.0
+    },
+    "git_branch": {
+      "missing_count": 0,
+      "missing_pct": 0.0
+    },
+    "git_trigger_commit": {
+      "missing_count": 0,
+      "missing_pct": 0.0
+    },
+    "gh_is_pr": {
+      "missing_count": 0,
+      "missing_pct": 0.0
+    },
+    "gh_by_core_team_member": {
+      "missing_count": 0,
+      "missing_pct": 0.0
+    },
+    "gh_build_started_at": {
+      "missing_count": 0,
+      "missing_pct": 0.0
+    },
+    "git_prev_commit_resolution_status": {
+      "missing_count": 0,
+      "missing_pct": 0.0
+    },
+    "git_diff_src_churn": {
+      "missing_count": 0,
+      "missing_pct": 0.0
+    },
+    "git_diff_test_churn": {
+      "missing_count": 0,
+      "missing_pct": 0.0
+    },
+    "gh_diff_files_added": {
+      "missing_count": 0,
+      "missing_pct": 0.0
+    },
+    "gh_diff_files_deleted": {
+      "missing_count": 0,
+      "missing_pct": 0.0
+    },
+    "gh_diff_files_modified": {
+      "missing_count": 0,
+      "missing_pct": 0.0
+    },
+    "gh_diff_tests_added": {
+      "missing_count": 0,
+      "missing_pct": 0.0
+    },
+    "gh_diff_tests_deleted": {
+      "missing_count": 0,
+      "missing_pct": 0.0
+    },
+    "gh_diff_src_files": {
+      "missing_count": 0,
+      "missing_pct": 0.0
+    },
+    "gh_diff_doc_files": {
+      "missing_count": 0,
+      "missing_pct": 0.0
+    },
+    "gh_diff_other_files": {
+      "missing_count": 0,
+      "missing_pct": 0.0
+    },
+    "gh_num_commits_in_push": {
+      "missing_count": 925897,
+      "missing_pct": 100.0
+    },
+    "git_num_all_built_commits": {
+      "missing_count": 0,
+      "missing_pct": 0.0
+    },
+    "gh_num_commits_on_files_touched": {
+      "missing_count": 0,
+      "missing_pct": 0.0
+    },
+    "gh_description_complexity": {
+      "missing_count": 761729,
+      "missing_pct": 82.2693
+    },
+    "gh_team_size": {
+      "missing_count": 0,
+      "missing_pct": 0.0
+    },
+    "gh_sloc": {
+      "missing_count": 0,
+      "missing_pct": 0.0
+    },
+    "gh_test_lines_per_kloc": {
+      "missing_count": 0,
+      "missing_pct": 0.0
+    },
+    "gh_test_cases_per_kloc": {
+      "missing_count": 0,
+      "missing_pct": 0.0
+    },
+    "gh_asserts_cases_per_kloc": {
+      "missing_count": 0,
+      "missing_pct": 0.0
+    },
+    "gh_repo_age": {
+      "missing_count": 0,
+      "missing_pct": 0.0
+    },
+    "gh_repo_num_commits": {
+      "missing_count": 0,
+      "missing_pct": 0.0
+    },
+    "tr_status": {
+      "missing_count": 0,
+      "missing_pct": 0.0
+    },
+    "tr_duration": {
+      "missing_count": 497,
+      "missing_pct": 0.0537
+    }
+  },
+  "chronological_split_verification": {
+    "total_passed_or_failed_builds": 858368,
+    "cross_split_shared_build_ids": 0,
+    "temporal_ordering_strict": true,
+    "train": {
+      "n": 600857,
+      "fail_rate": 0.205064,
+      "start": "2011-04-16 11:24:39+00:00",
+      "end": "2015-11-21 06:00:01+00:00"
+    },
+    "val": {
+      "n": 128755,
+      "fail_rate": 0.162603,
+      "start": "2015-11-21 06:05:35+00:00",
+      "end": "2016-04-08 13:28:09+00:00"
+    },
+    "test": {
+      "n": 128756,
+      "fail_rate": 0.179052,
+      "start": "2016-04-08 13:30:18+00:00",
+      "end": "2016-08-31 23:59:27+00:00"
+    }
+  },
+  "quarterly_temporal_drift": [
+    {
+      "period": "2011Q2",
+      "builds": 929,
+      "failures": 372,
+      "fail_rate": 0.4004
+    },
+    {
+      "period": "2011Q3",
+      "builds": 2107,
+      "failures": 1022,
+      "fail_rate": 0.485
+    },
+    {
+      "period": "2011Q4",
+      "builds": 3786,
+      "failures": 1318,
+      "fail_rate": 0.3481
+    },
+    {
+      "period": "2012Q1",
+      "builds": 5639,
+      "failures": 1899,
+      "fail_rate": 0.3368
+    },
+    {
+      "period": "2012Q2",
+      "builds": 6995,
+      "failures": 2233,
+      "fail_rate": 0.3192
+    },
+    {
+      "period": "2012Q3",
+      "builds": 9348,
+      "failures": 3364,
+      "fail_rate": 0.3599
+    },
+    {
+      "period": "2012Q4",
+      "builds": 14639,
+      "failures": 4472,
+      "fail_rate": 0.3055
+    },
+    {
+      "period": "2013Q1",
+      "builds": 21570,
+      "failures": 5550,
+      "fail_rate": 0.2573
+    },
+    {
+      "period": "2013Q2",
+      "builds": 26230,
+      "failures": 5882,
+      "fail_rate": 0.2242
+    },
+    {
+      "period": "2013Q3",
+      "builds": 31422,
+      "failures": 6447,
+      "fail_rate": 0.2052
+    },
+    {
+      "period": "2013Q4",
+      "builds": 32638,
+      "failures": 6211,
+      "fail_rate": 0.1903
+    },
+    {
+      "period": "2014Q1",
+      "builds": 44547,
+      "failures": 9755,
+      "fail_rate": 0.219
+    },
+    {
+      "period": "2014Q2",
+      "builds": 48798,
+      "failures": 11068,
+      "fail_rate": 0.2268
+    },
+    {
+      "period": "2014Q3",
+      "builds": 51877,
+      "failures": 11170,
+      "fail_rate": 0.2153
+    },
+    {
+      "period": "2014Q4",
+      "builds": 53027,
+      "failures": 10541,
+      "fail_rate": 0.1988
+    },
+    {
+      "period": "2015Q1",
+      "builds": 65180,
+      "failures": 11356,
+      "fail_rate": 0.1742
+    },
+    {
+      "period": "2015Q2",
+      "builds": 64599,
+      "failures": 11850,
+      "fail_rate": 0.1834
+    },
+    {
+      "period": "2015Q3",
+      "builds": 72821,
+      "failures": 12089,
+      "fail_rate": 0.166
+    },
+    {
+      "period": "2015Q4",
+      "builds": 78099,
+      "failures": 11949,
+      "fail_rate": 0.153
+    },
+    {
+      "period": "2016Q1",
+      "builds": 87748,
+      "failures": 14460,
+      "fail_rate": 0.1648
+    },
+    {
+      "period": "2016Q2",
+      "builds": 85614,
+      "failures": 14574,
+      "fail_rate": 0.1702
+    },
+    {
+      "period": "2016Q3",
+      "builds": 50755,
+      "failures": 9622,
+      "fail_rate": 0.1896
+    }
+  ],
+  "pre_build_spearman_correlation": {
+    "columns": [
+      "git_diff_src_churn",
+      "git_diff_test_churn",
+      "gh_diff_files_added",
+      "gh_diff_files_deleted",
+      "gh_diff_files_modified",
+      "gh_diff_src_files",
+      "git_num_all_built_commits",
+      "gh_team_size",
+      "gh_sloc",
+      "gh_test_lines_per_kloc",
+      "gh_repo_age",
+      "gh_repo_num_commits",
+      "gh_is_pr",
+      "y_fail",
+      "log1p_duration"
+    ],
+    "matrix": [
+      [
+        1.0,
+        NaN,
+        0.1428,
+        0.1414,
+        0.1495,
+        0.9963,
+        0.0708,
+        -0.0108,
+        -0.046,
+        0.0717,
+        -0.0157,
+        -0.0428,
+        -0.0094,
+        0.0288,
+        0.044
+      ],
+      [
+        NaN,
+        NaN,
+        NaN,
+        NaN,
+        NaN,
+        NaN,
+        NaN,
+        NaN,
+        NaN,
+        NaN,
+        NaN,
+        NaN,
+        NaN,
+        NaN,
+        NaN
+      ],
+      [
+        0.1428,
+        NaN,
+        1.0,
+        0.2944,
+        0.2919,
+        0.1442,
+        0.1783,
+        -0.0183,
+        0.0612,
+        0.0125,
+        -0.0295,
+        -0.0311,
+        0.0188,
+        0.0369,
+        0.0176
+      ],
+      [
+        0.1414,
+        NaN,
+        0.2944,
+        1.0,
+        0.2069,
+        0.1433,
+        0.1258,
+        -0.0148,
+        0.0313,
+        -0.0016,
+        -0.0108,
+        -0.006,
+        0.0122,
+        0.0315,
+        0.0058
+      ],
+      [
+        0.1495,
+        NaN,
+        0.2919,
+        0.2069,
+        1.0,
+        0.1498,
+        0.3492,
+        -0.0657,
+        0.1045,
+        0.0857,
+        -0.0085,
+        -0.0156,
+        -0.0023,
+        0.0389,
+        0.0921
+      ],
+      [
+        0.9963,
+        NaN,
+        0.1442,
+        0.1433,
+        0.1498,
+        1.0,
+        0.071,
+        -0.0109,
+        -0.0455,
+        0.0712,
+        -0.0163,
+        -0.0432,
+        -0.0094,
+        0.0288,
+        0.0438
+      ],
+      [
+        0.0708,
+        NaN,
+        0.1783,
+        0.1258,
+        0.3492,
+        0.071,
+        1.0,
+        -0.0357,
+        0.0153,
+        0.0124,
+        0.0187,
+        0.0058,
+        0.14,
+        0.0674,
+        0.0313
+      ],
+      [
+        -0.0108,
+        NaN,
+        -0.0183,
+        -0.0148,
+        -0.0657,
+        -0.0109,
+        -0.0357,
+        1.0,
+        0.2302,
+        -0.0367,
+        0.294,
+        0.5481,
+        0.1584,
+        -0.011,
+        0.1743
+      ],
+      [
+        -0.046,
+        NaN,
+        0.0612,
+        0.0313,
+        0.1045,
+        -0.0455,
+        0.0153,
+        0.2302,
+        1.0,
+        -0.2613,
+        0.3344,
+        0.5595,
+        -0.0136,
+        0.086,
+        0.3039
+      ],
+      [
+        0.0717,
+        NaN,
+        0.0125,
+        -0.0016,
+        0.0857,
+        0.0712,
+        0.0124,
+        -0.0367,
+        -0.2613,
+        1.0,
+        0.0017,
+        -0.1213,
+        0.017,
+        -0.0428,
+        0.1847
+      ],
+      [
+        -0.0157,
+        NaN,
+        -0.0295,
+        -0.0108,
+        -0.0085,
+        -0.0163,
+        0.0187,
+        0.294,
+        0.3344,
+        0.0017,
+        1.0,
+        0.6168,
+        0.0405,
+        0.0762,
+        0.3609
+      ],
+      [
+        -0.0428,
+        NaN,
+        -0.0311,
+        -0.006,
+        -0.0156,
+        -0.0432,
+        0.0058,
+        0.5481,
+        0.5595,
+        -0.1213,
+        0.6168,
+        1.0,
+        0.0596,
+        0.0824,
+        0.3107
+      ],
+      [
+        -0.0094,
+        NaN,
+        0.0188,
+        0.0122,
+        -0.0023,
+        -0.0094,
+        0.14,
+        0.1584,
+        -0.0136,
+        0.017,
+        0.0405,
+        0.0596,
+        1.0,
+        -0.0364,
+        0.0282
+      ],
+      [
+        0.0288,
+        NaN,
+        0.0369,
+        0.0315,
+        0.0389,
+        0.0288,
+        0.0674,
+        -0.011,
+        0.086,
+        -0.0428,
+        0.0762,
+        0.0824,
+        -0.0364,
+        1.0,
+        0.0882
+      ],
+      [
+        0.044,
+        NaN,
+        0.0176,
+        0.0058,
+        0.0921,
+        0.0438,
+        0.0313,
+        0.1743,
+        0.3039,
+        0.1847,
+        0.3609,
+        0.3107,
+        0.0282,
+        0.0882,
+        1.0
+      ]
+    ]
+  }
+}

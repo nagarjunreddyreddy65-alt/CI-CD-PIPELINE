@@ -74,14 +74,46 @@ def compute_dashboard_aggregations(
             unplanned_runs += 1
 
     eligible_runs = planned_optimized_runs + fallback_runs
+    terminal_completed_runs = [run for run in live_runs if run.status in ("SUCCESS", "FAILED")]
+    failed_completed_runs = sum(1 for run in terminal_completed_runs if run.status == "FAILED")
+    failure_rate_pct = (
+        round((failed_completed_runs / len(terminal_completed_runs)) * 100.0, 1)
+        if terminal_completed_runs
+        else None
+    )
+
     completed_runs = [
         run
-        for run in live_runs
-        if run.status in ("SUCCESS", "FAILED") and float(run.total_duration_sec or 0.0) > 0.0
+        for run in terminal_completed_runs
+        if float(run.total_duration_sec or 0.0) > 0.0
     ]
     avg_duration = (
         round(sum(float(run.total_duration_sec) for run in completed_runs) / len(completed_runs), 2)
         if completed_runs
+        else None
+    )
+
+    # Actual measured time saved: requires comparable completed FULL_SUITE and OPTIMIZED live runs
+    measured_full_durs: list[float] = []
+    measured_opt_durs: list[float] = []
+    for run in completed_runs:
+        decision, _, _, _, _, _ = determine_execution_attribution(run)
+        if decision == "FULL_SUITE":
+            measured_full_durs.append(float(run.total_duration_sec))
+        elif decision == "OPTIMIZED":
+            measured_opt_durs.append(float(run.total_duration_sec))
+
+    measured_baseline_avg_sec = (
+        round(sum(measured_full_durs) / len(measured_full_durs), 2)
+        if measured_full_durs
+        else None
+    )
+    actual_time_saved_sec = (
+        round(
+            sum(max(0.0, measured_baseline_avg_sec - d) for d in measured_opt_durs),
+            2,
+        )
+        if (measured_baseline_avg_sec is not None and measured_opt_durs)
         else None
     )
 
@@ -129,9 +161,15 @@ def compute_dashboard_aggregations(
         "running_runs": running_runs,
         "pending_runs": pending_runs,
         "completed_runs_count": len(completed_runs),
+        "terminal_completed_count": len(terminal_completed_runs),
+        "failure_rate_pct": failure_rate_pct,
         "avg_duration_sec": avg_duration,
         "avg_queue_wait_sec": avg_queue_wait,
         "queue_wait_samples_count": len(queue_wait_samples),
+        "measured_baseline_avg_sec": measured_baseline_avg_sec,
+        "measured_optimized_runs_count": len(measured_opt_durs),
+        "measured_full_suite_runs_count": len(measured_full_durs),
+        "actual_time_saved_sec": actual_time_saved_sec,
         "estimated_time_saved_sec": estimated_time_saved_total,
         "planned_optimized_runs": planned_optimized_runs,
         "optimized_runs": planned_optimized_runs,

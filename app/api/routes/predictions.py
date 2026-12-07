@@ -134,45 +134,18 @@ def train_models(
                 min_runs=settings.MIN_TRAINING_RUNS,
             )
         elif payload.data_source == "TRAVISTORRENT_GENUINE_DATASET":
-            from scripts.train_travistorrent_models import (
-                DEFAULT_REGISTRY_DIR,
-                benchmark_candidates,
-                find_dataset,
-                load_and_preprocess,
-                train_production_models,
-            )
+            from scripts.sync_model_registry import sync as sync_verified_registry
 
-            ds_path = find_dataset()
-            (
-                clean_df,
-                X_train,
-                y_train_fail,
-                y_train_time,
-                X_test,
-                y_test_fail,
-                y_test_time,
-            ) = load_and_preprocess(ds_path)
-            benchmarks = benchmark_candidates(
-                X_train=X_train,
-                y_train_fail=y_train_fail,
-                y_train_time=y_train_time,
-                X_test=X_test,
-                y_test_fail=y_test_fail,
-                y_test_time=y_test_time,
-            )
-            result = train_production_models(
-                clean_df=clean_df,
-                X_train=X_train,
-                y_train_fail=y_train_fail,
-                y_train_time=y_train_time,
-                X_test=X_test,
-                y_test_fail=y_test_fail,
-                y_test_time=y_test_time,
-                dataset_path=ds_path,
-                registry_dir=DEFAULT_REGISTRY_DIR,
-                benchmarks=benchmarks,
-            )
+            sync_verified_registry()
             model_manager.load_models()
+            status_snapshot = model_manager.get_models_status()
+            result = {
+                "status": "SYNCED_CERTIFIED_925K_REGISTRY",
+                "provenance": "TRAVISTORRENT_GENUINE_DATASET",
+                "model_version": model_manager.failure_predictor.model_version,
+                "risk_threshold": model_manager.failure_predictor.risk_threshold,
+                "provenance_metadata": status_snapshot.get("provenance_metadata", {}),
+            }
         else:
             result = model_manager.train_and_persist(
                 n_samples=payload.n_samples,
@@ -203,17 +176,15 @@ def train_models(
     description="Returns metadata, readiness, and versions of active ML models.",
 )
 def get_model_status():
-    """Inspects active model readiness and versions."""
+    """Inspects active model readiness, SHA-256 provenance metadata, and versions."""
     mm = ensure_models_loaded()
+    status_info = mm.get_models_status()
     return {
         "success": True,
         "failure_predictor": {
-            "is_trained": mm.failure_predictor.is_trained,
-            "version": mm.failure_predictor.model_version,
+            **status_info["failure_predictor"],
             "risk_threshold": mm.failure_predictor.risk_threshold,
         },
-        "runtime_predictor": {
-            "is_trained": mm.runtime_predictor.is_trained,
-            "version": mm.runtime_predictor.model_version,
-        },
+        "runtime_predictor": status_info["runtime_predictor"],
+        "provenance_metadata": status_info["provenance_metadata"],
     }

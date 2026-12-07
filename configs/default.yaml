@@ -1,6 +1,8 @@
-# Pipeline configuration. Paths are relative to the repository root.
+# Pipeline configuration. Paths are relative to the repository root and can be
+# overridden via TRAVISTORRENT_RAW_CSV and TRAVISTORRENT_DATA_DIR environment variables.
+# Both uncompressed (.csv) and gzip-compressed (.csv.gz) files are supported.
 paths:
-  raw_csv: ../final-2017-01-25.csv   # TravisTorrent final-2017-01-25 (unzipped), see README "Data"
+  raw_csv: ../final-2017-01-25.csv   # TravisTorrent final-2017-01-25 (.csv or .csv.gz)
   data_dir: data
   models_dir: models
   reports_dir: reports

@@ -77,6 +77,13 @@ class Settings(BaseSettings):
     MIN_TRAINING_RUNS: int = 15
     RISK_THRESHOLD: float = 0.3655
     PREDICTION_CONFIDENCE_THRESHOLD: float = 0.70
+    AUTO_SEED_DEMO_RUNS: bool = Field(
+        default=False,
+        description=(
+            "Opt-in flag to populate local development database with sample scenarios marked is_seeded=True. "
+            "Disabled by default so live dashboard tables contain only genuine pipeline runs."
+        ),
+    )
 
     # Deterministic Safety Policy
     STRICT_FALLBACK_MODE: bool = True

@@ -356,7 +356,7 @@ class SecurityScanner:
         root = Path(target_dir)
         bandit_results: list[dict[str, Any]] = []
         gitleaks_results: list[dict[str, Any]] = []
-        secret_re = re.compile(r"(api[_-]?key|secret|password)\s*=\s*['\"][^'\"]{12,}['\"]", re.I)
+        secret_re = re.compile(r"(api[_-]?key|secret|password)\s*=\s*['\"][^'\"]{12,}['\"]", re.IGNORECASE)
 
         for py_file in sorted(root.rglob("*.py")):
             src = py_file.read_text(encoding="utf-8", errors="ignore")
@@ -364,15 +364,18 @@ class SecurityScanner:
             try:
                 tree = ast.parse(src)
                 for node in ast.walk(tree):
-                    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
-                        if node.func.id in {"eval", "exec"}:
-                            bandit_results.append({
-                                "issue_severity": "HIGH",
-                                "test_id": "B307",
-                                "issue_text": f"Use of {node.func.id}() detected",
-                                "filename": rel,
-                                "line_number": getattr(node, "lineno", 1),
-                            })
+                    if (
+                        isinstance(node, ast.Call)
+                        and isinstance(node.func, ast.Name)
+                        and node.func.id in {"eval", "exec"}
+                    ):
+                        bandit_results.append({
+                            "issue_severity": "HIGH",
+                            "test_id": "B307",
+                            "issue_text": f"Use of {node.func.id}() detected",
+                            "filename": rel,
+                            "line_number": getattr(node, "lineno", 1),
+                        })
             except SyntaxError:
                 pass
             for lineno, line in enumerate(src.splitlines(), start=1):

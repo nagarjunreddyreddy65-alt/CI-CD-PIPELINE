@@ -1,11 +1,13 @@
 {
   "provenance": "TRAVISTORRENT_GENUINE_DATASET",
   "sample_count": 925897,
+  "job_rows_count": 3881992,
   "genuine_historical_runs_count": 925897,
   "classification_builds_count": 858368,
   "repositories_count": 948,
   "is_production_ready": true,
   "dataset_source": "final-2017-01-25.csv",
+  "dataset_doi": "10.6084/m9.figshare.19314170",
   "dataset_sha256": "53c609755818de02a016077927e9829d7765e182dd3d3b1cd8c550c7f0ea75ed",
   "dataset_description": "Genuine TravisTorrent final-2017-01-25 release: 925,897 unique builds (from 3,881,992 job rows) across 948 repositories (Python, Ruby, Java, Go; 2011\u20132016)",
   "feature_names": [
@@ -59,8 +61,19 @@
     "gh_lang"
   ],
   "risk_threshold": 0.3655,
+  "operating_thresholds": {
+    "bayes_050": 0.5,
+    "val_f1_optimal": 0.3655,
+    "val_high_recall_90": 0.0726
+  },
   "model_version": "v2.0.0",
-  "trained_at": "2026-12-05T06:16:53.331403+00:00",
+  "trained_at": "2026-12-07T12:42:59.128258+00:00",
+  "last_evaluated_display": "2026-12-07 12:42 UTC",
+  "limitations_and_freshness": {
+    "data_window_utc": "2011-04-16 to 2016-08-31",
+    "temporal_drift_note": "Historical failure rate drifted from 20.51% (Train 2011\u20132015) to 16.26% (Val 2015\u20132016) and 17.91% (Holdout Test 2016).",
+    "first_failure_limitation": "First-failure-after-pass recall is 29.71% (vs 94.25% recovery-after-fail recall); therefore 21 deterministic AST/security safety rules and streak-capped max-3-skip guards always override ML test skipping in production."
+  },
   "certification_report": {
     "is_certified": true,
     "criteria": {
@@ -75,7 +88,7 @@
       "runtime_mae_acceptable": true
     },
     "failure_reasons": [],
-    "evaluated_at": "2026-12-05T06:16:53.331427+00:00"
+    "evaluated_at": "2026-12-07T12:42:59.128271+00:00"
   },
   "artifact_hashes": {
     "failure_predictor_sha256": "d2e72d460f1ed04f3d5e8b6fbfadc2007bc4401dc973945d26f5cdafc66d2918",
@@ -90,18 +103,92 @@
     "training_samples": 600857,
     "validation_samples": 128755,
     "test_samples": 128756,
+    "split_boundaries": {
+      "train": {
+        "n": 600857,
+        "start": "2011-04-16 11:24:39+00:00",
+        "end": "2015-11-21 06:00:01+00:00"
+      },
+      "val": {
+        "n": 128755,
+        "start": "2015-11-21 06:05:35+00:00",
+        "end": "2016-04-08 13:28:09+00:00"
+      },
+      "test": {
+        "n": 128756,
+        "start": "2016-04-08 13:30:18+00:00",
+        "end": "2016-08-31 23:59:27+00:00"
+      }
+    },
+    "split_fail_rates": {
+      "train_fail_rate": 0.2050637672524411,
+      "val_fail_rate": 0.1626033940429498,
+      "test_fail_rate": 0.1790518500108733
+    },
     "evaluated_on": "HOLDOUT_TEST_SPLIT",
     "accuracy": 0.8919,
     "accuracy_at_050": 0.8989,
     "precision": 0.7227,
     "precision_at_050": 0.8142,
     "recall": 0.6432,
+    "recall_at_050": 0.564,
     "f1_score": 0.6806,
+    "f1_at_050": 0.6664,
+    "specificity": 0.9462,
+    "fpr": 0.0538,
+    "fnr": 0.3568,
+    "mcc": 0.6174,
     "roc_auc": 0.8964,
     "full_57feat_roc_auc": 0.8968,
+    "full_57feat_val_roc_auc": 0.9037,
     "pr_auc": 0.7662,
     "ece": 0.0061,
     "brier": 0.0782,
+    "validation_metrics": {
+      "n": 128755,
+      "roc_auc": 0.903,
+      "pr_auc": 0.7654,
+      "accuracy": 0.9033,
+      "precision": 0.7325,
+      "recall": 0.6385,
+      "f1_score": 0.6823,
+      "specificity": 0.9547,
+      "fpr": 0.0453,
+      "fnr": 0.3615,
+      "ece": 0.0034
+    },
+    "operating_points_test": {
+      "bayes_050": {
+        "threshold": 0.5,
+        "accuracy": 0.8989,
+        "precision": 0.8142,
+        "recall": 0.564,
+        "f1": 0.6664,
+        "specificity": 0.9719,
+        "fpr": 0.0281,
+        "fnr": 0.436
+      },
+      "val_f1_optimal": {
+        "threshold": 0.3655,
+        "accuracy": 0.8919,
+        "precision": 0.7227,
+        "recall": 0.6432,
+        "f1": 0.6806,
+        "specificity": 0.9462,
+        "fpr": 0.0538,
+        "fnr": 0.3568
+      },
+      "val_high_recall_90": {
+        "threshold": 0.0726,
+        "accuracy": 0.6609,
+        "precision": 0.3355,
+        "recall": 0.9114,
+        "f1": 0.4904,
+        "specificity": 0.6063,
+        "fpr": 0.3937,
+        "fnr": 0.0886
+      }
+    },
     "confusion_matrix": [
       [
         100013,
@@ -150,13 +237,39 @@
     "training_samples": 644153,
     "validation_samples": 138033,
     "test_samples": 138033,
+    "split_boundaries": {
+      "train": {
+        "n": 644153,
+        "start": "2011-04-16 11:24:39+00:00",
+        "end": "2015-11-17 18:56:23+00:00"
+      },
+      "val": {
+        "n": 138033,
+        "start": "2015-11-17 18:56:36+00:00",
+        "end": "2016-04-06 19:45:42+00:00"
+      },
+      "test": {
+        "n": 138033,
+        "start": "2016-04-06 19:46:48+00:00",
+        "end": "2016-08-31 23:59:27+00:00"
+      }
+    },
+    "train_cap_seconds": 38086.89,
     "evaluated_on": "HOLDOUT_TEST_SPLIT",
     "mae": 281.57,
     "median_ae": 56.27,
     "rmse": 1046.81,
     "r2_score": 0.9209,
     "r2_log": 0.9185,
-    "within_25pct": 85.24
+    "within_25pct": 85.24,
+    "validation_metrics": {
+      "n": 138033,
+      "mae": 247.54,
+      "median_ae": 45.36,
+      "rmse": 919.27,
+      "r2_score": 0.9394,
+      "within_25pct": 84.21
+    }
   },
   "replay_summary": {
     "test_builds": 128755,

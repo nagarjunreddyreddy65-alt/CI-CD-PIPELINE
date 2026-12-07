@@ -12,7 +12,11 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-from sklearn.ensemble import GradientBoostingClassifier, HistGradientBoostingClassifier, RandomForestClassifier
+from sklearn.ensemble import (
+    GradientBoostingClassifier,
+    HistGradientBoostingClassifier,
+    RandomForestClassifier,
+)
 from sklearn.metrics import confusion_matrix, f1_score, precision_score, recall_score, roc_auc_score
 from sklearn.model_selection import train_test_split
 
@@ -92,10 +96,14 @@ class FailurePredictor:
                 X_train, X_test, y_train, y_test = train_test_split(
                     X, y, test_size=0.2, random_state=42, stratify=y if can_stratify else None
                 )
+            if isinstance(self.model, HistGradientBoostingClassifier):
+                self.model.set_params(min_samples_leaf=min(20, max(2, len(X_train) // 6)))
             self.model.fit(X_train, y_train)
             self.is_trained = True
             eval_X, eval_y = X_test, y_test
         else:
+            if isinstance(self.model, HistGradientBoostingClassifier):
+                self.model.set_params(min_samples_leaf=min(20, max(2, len(X) // 6)))
             self.model.fit(X, y)
             self.is_trained = True
             eval_X, eval_y = X, y

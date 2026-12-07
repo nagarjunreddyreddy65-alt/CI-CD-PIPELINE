@@ -29,7 +29,7 @@ def _eval_mask(dur: np.ndarray, y: np.ndarray, skip: np.ndarray,
     caught = int(y[~skip].sum())
     missed = int(y[skip].sum())
     return {
-        "n_builds": int(len(y)),
+        "n_builds": len(y),
         "builds_skipped": int(skip.sum()),
         "builds_skipped_pct": float(skip.mean() * 100.0),
         "total_ci_hours": total_sec / 3600.0,
@@ -216,7 +216,7 @@ def run_ci_optimization_replay(
     out = {
         "duration_cap_seconds": cap_seconds,
         "smoke_stage_cost_ratio": smoke_cost_ratio,
-        "test_builds_evaluated": int(len(test_v)),
+        "test_builds_evaluated": len(test_v),
         "heuristics_test": heuristics_test,
         "ml_policies": policies,
         "pareto_curves_test": pareto_curves,

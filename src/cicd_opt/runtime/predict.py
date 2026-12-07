@@ -10,7 +10,7 @@ from typing import Any
 import joblib
 import pandas as pd
 
-from cicd_opt.runtime.collect import collect_git_and_history_features
+from cicd_opt.runtime.collect import collect_git_and_history_context
 
 CRITICAL_PATH_TOKENS = (
     "migrations/", "alembic/", "auth", "security", "payment", "billing",
@@ -35,6 +35,11 @@ def score_dataframe(
     touched_files: list[str] | None = None,
     consecutive_skips: int = 0,
     max_consecutive_skips: int = 3,
+    prior_project_builds: int | None = None,
+    prior_branch_builds: int | None = None,
+    min_history_builds: int = 3,
+    history_corrupted: bool = False,
+    event_name: str = "",
 ) -> dict[str, Any]:
     fail_model = joblib.load(models_dir / "failure_portable.joblib")
     dur_model = joblib.load(models_dir / "duration_portable.joblib")
@@ -57,10 +62,23 @@ def score_dataframe(
         tau = float(th_map.get(key_map.get(mode, "balanced_35pct_time_saved"), tau))
 
     critical = _critical_files_touched(touched_files or [])
-    prev_failed = bool(features_df["prev_failed"].iloc[0] == 1.0) if "prev_failed" in features_df else False
+    prev_val = features_df["prev_failed"].iloc[0] if "prev_failed" in features_df else None
+    prev_failed = bool(pd.notna(prev_val) and prev_val == 1.0)
 
     reasons: list[str] = []
     safety_override = False
+    if history_corrupted:
+        safety_override = True
+        reasons.append("corrupted_history_file")
+    if event_name == "workflow_dispatch":
+        safety_override = True
+        reasons.append("manual_workflow_dispatch")
+    if prior_project_builds is not None and prior_project_builds < min_history_builds:
+        safety_override = True
+        reasons.append(f"insufficient_project_history:{prior_project_builds}<{min_history_builds}")
+    if prior_branch_builds is not None and prior_branch_builds == 0:
+        safety_override = True
+        reasons.append("new_branch_no_prior_history")
     if critical:
         safety_override = True
         reasons.append(f"critical_paths_modified:{','.join(critical[:3])}")
@@ -103,14 +121,30 @@ def predict_for_repo(
     output_json: Path | None = None,
     mode: str = "balanced",
     max_consecutive_skips: int = 3,
+    min_history_builds: int = 3,
 ) -> dict[str, Any]:
-    feats, touched, streak = collect_git_and_history_features(repo, history_path=history_path)
+    ctx = collect_git_and_history_context(repo, history_path=history_path)
     result = score_dataframe(
-        feats, models_dir=models_dir, reports_dir=reports_dir, mode=mode,
-        touched_files=touched, consecutive_skips=streak,
+        ctx.features,
+        models_dir=models_dir,
+        reports_dir=reports_dir,
+        mode=mode,
+        touched_files=ctx.touched_files,
+        consecutive_skips=ctx.consecutive_skips,
         max_consecutive_skips=max_consecutive_skips,
+        prior_project_builds=ctx.prior_project_builds,
+        prior_branch_builds=ctx.prior_branch_builds,
+        min_history_builds=min_history_builds,
+        history_corrupted=ctx.history_corrupted,
+        event_name=ctx.event_name,
     )
-    result["touched_files_count"] = len(touched)
+    result["touched_files_count"] = len(ctx.touched_files)
+    result["project"] = ctx.project_name
+    result["branch"] = ctx.branch
+    result["prior_project_builds"] = ctx.prior_project_builds
+    result["prior_branch_builds"] = ctx.prior_branch_builds
+    result["consecutive_skips"] = ctx.consecutive_skips
+    result["history_corrupted"] = ctx.history_corrupted
 
     if output_json:
         output_json.parent.mkdir(parents=True, exist_ok=True)

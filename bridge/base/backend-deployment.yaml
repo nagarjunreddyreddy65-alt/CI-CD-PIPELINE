@@ -1,3 +1,5 @@
+#! backend-deployment.yaml
+# Generated code, do not edit
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -6,7 +8,6 @@ metadata:
     labels:
         com.docker.compose.project: ci-cd-pipeline
         com.docker.compose.service: backend
-        version: v2.0.0
 spec:
     replicas: 1
     selector:
@@ -22,10 +23,10 @@ spec:
                 com.docker.compose.service: backend
                 com.docker.compose.network.default: "true"
         spec:
-            restartPolicy: Always
+            restartPolicy: unless-stopped
             containers:
                 - name: autonomous-devops-backend
-                  image: ci-cd-pipeline-backend:2.0.0
+                  image: ci-cd-pipeline-backend
                   imagePullPolicy: IfNotPresent
                   args:
                     - uvicorn
@@ -33,54 +34,26 @@ spec:
                     - --host
                     - 0.0.0.0
                     - --port
-                    - "8000"
+                    - 8000
+                    - --reload
                   env:
-                    - name: PYTHONPATH
-                      value: "/app:/app/src"
-                    - name: VERSION
-                      value: "2.0.0"
-                    - name: MODEL_REGISTRY_PATH
-                      value: "/app/app/ml/models"
-                    - name: RISK_THRESHOLD
-                      value: "0.3655"
                     - name: DATABASE_URL
-                      valueFrom:
-                        secretKeyRef:
-                          name: autonomous-devops-secrets
-                          key: database-url
+                      value: "postgresql+psycopg2://devops_user:devops_secure_password_2026@db:5432/autonomous_devops_db"
                     - name: ENVIRONMENT
-                      value: "production"
-                    - name: DEBUG
-                      value: "false"
-                    - name: USE_SQLITE_FALLBACK
-                      value: "false"
+                      value: "development"
                     - name: RUNNER_API_KEY
-                      valueFrom:
-                        secretKeyRef:
-                          name: autonomous-devops-secrets
-                          key: runner-api-key
+                      value: "autonomous_devops_runner_dev_api_key_2026"
                     - name: SECRET_KEY
-                      valueFrom:
-                        secretKeyRef:
-                          name: autonomous-devops-secrets
-                          key: secret-key
-                    - name: GITHUB_WEBHOOK_SECRET
-                      valueFrom:
-                        secretKeyRef:
-                          name: autonomous-devops-secrets
-                          key: github-webhook-secret
+                      value: "autonomous_devops_insecure_default_secret_key_change_in_production"
+                    - name: USE_SQLITE_FALLBACK
+                      value: "True"
                   ports:
                     - name: backend-8000
                       containerPort: 8000
-                  readinessProbe:
-                    httpGet:
-                      path: /api/v1/health
-                      port: 8000
-                    initialDelaySeconds: 5
-                    periodSeconds: 10
-                  livenessProbe:
-                    httpGet:
-                      path: /api/v1/health
-                      port: 8000
-                    initialDelaySeconds: 15
-                    periodSeconds: 20
+                  volumeMounts:
+                    - name: app
+                      mountPath: /app
+            volumes:
+                - name: app
+                  hostPath:
+                    path: C:\AI DRIVEN CI_CD OPTIMIZATION\CI-CD-PIPELINE

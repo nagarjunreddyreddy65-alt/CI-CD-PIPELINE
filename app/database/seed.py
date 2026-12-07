@@ -19,6 +19,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import psutil
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.config import BASE_DIR
@@ -117,7 +118,7 @@ def ensure_seeded_telemetry(db: Session) -> int:
     created = 0
     for idx, (fpath, add_l, del_l, branch, trig, msg, outcome) in enumerate(SEED_SCENARIOS):
         ts = start_base + timedelta(minutes=idx * 28)
-        sha = hashlib.sha1(f"seed-{idx}-{fpath}-{msg}".encode("utf-8")).hexdigest()
+        sha = hashlib.sha256(f"seed-{idx}-{fpath}-{msg}".encode()).hexdigest()[:40]
 
         if idx < 15:
             commit = Commit(
@@ -309,8 +310,8 @@ def ensure_seeded_telemetry(db: Session) -> int:
                     )
                 )
             db.commit()
-    except Exception as exc:
+    except (SQLAlchemyError, OSError, ValueError, RuntimeError) as exc:
         logger.warning(f"Initial security scan notice: {exc}")
 
-    logger.info(f"✅ Seeded {created} genuine executed CI runs and security scans.")
+    logger.info(f"✅ Seeded {created} sample demo scenarios (is_seeded=True).")
     return created
