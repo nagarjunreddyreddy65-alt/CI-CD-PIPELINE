@@ -914,3 +914,85 @@ function initAIInsightsCharts(riskLabels, riskValues) {
     });
   }
 }
+
+/**
+ * AI Insights View: Graceful Missing-Image Handling & Full-Resolution Chart Lightbox
+ */
+function initMLChartGallery() {
+  const cards = document.querySelectorAll(".ml-eval-card");
+  if (!cards.length) return;
+
+  const lightbox = document.getElementById("mlChartLightbox");
+  const lbTitle = document.getElementById("mlLightboxTitle");
+  const lbImg = document.getElementById("mlLightboxImg");
+  const lbCaption = document.getElementById("mlLightboxCaption");
+  const lbCloseBtn = document.getElementById("mlLightboxCloseBtn");
+
+  const closeLightbox = () => {
+    if (!lightbox) return;
+    lightbox.classList.remove("active");
+    lightbox.setAttribute("aria-hidden", "true");
+    document.body.style.overflow = "";
+  };
+
+  const openLightbox = (title, src, caption) => {
+    if (!lightbox || !lbImg || !lbTitle || !lbCaption) return;
+    lbTitle.textContent = title || "ML Evaluation Figure";
+    lbImg.src = src;
+    lbImg.alt = title || "ML Evaluation Figure";
+    lbCaption.textContent = caption || "";
+    lightbox.classList.add("active");
+    lightbox.setAttribute("aria-hidden", "false");
+    document.body.style.overflow = "hidden";
+  };
+
+  if (lbCloseBtn) {
+    lbCloseBtn.addEventListener("click", closeLightbox);
+  }
+  if (lightbox) {
+    lightbox.addEventListener("click", (evt) => {
+      if (evt.target === lightbox) closeLightbox();
+    });
+  }
+  document.addEventListener("keydown", (evt) => {
+    if (evt.key === "Escape" && lightbox && lightbox.classList.contains("active")) {
+      closeLightbox();
+    }
+  });
+
+  cards.forEach((card) => {
+    const stage = card.querySelector(".ml-eval-stage");
+    const img = card.querySelector(".ml-eval-img");
+    const zoomBtn = card.querySelector(".ml-eval-zoom-btn");
+    const titleEl = card.querySelector(".ml-eval-card-title");
+    const captionEl = card.querySelector(".ml-eval-caption");
+
+    const markMissing = () => {
+      if (stage) stage.classList.add("is-missing");
+      if (zoomBtn) zoomBtn.style.display = "none";
+    };
+
+    if (img) {
+      img.addEventListener("error", markMissing);
+      if (img.complete && img.naturalWidth === 0) {
+        markMissing();
+      }
+    }
+
+    const triggerZoom = () => {
+      if (!img || !stage || stage.classList.contains("is-missing")) return;
+      openLightbox(
+        titleEl ? titleEl.textContent.trim() : img.alt,
+        img.getAttribute("src"),
+        captionEl ? captionEl.textContent.trim() : ""
+      );
+    };
+
+    if (zoomBtn) {
+      zoomBtn.addEventListener("click", triggerZoom);
+    }
+    if (stage) {
+      stage.addEventListener("click", triggerZoom);
+    }
+  });
+}

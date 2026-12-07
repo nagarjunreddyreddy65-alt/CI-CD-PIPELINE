@@ -289,37 +289,207 @@
   </div>
 </div>
 
-<!-- Empirical Machine Learning Evaluation & Dataset Forensic Curves (12 Panels) -->
+<!-- Empirical Machine Learning Evaluation & Dataset Forensic Curves (12 Verified Panels) -->
+{% set ml_chart_sections = [
+  {
+    "kicker": "Section A",
+    "title": "Failure Prediction Evaluation",
+    "subtitle": "Out-of-sample discrimination, error breakdown, probability calibration, operating threshold sensitivity, and CI compute-time savings on the untouched 2016 holdout split (N = 128,756 builds).",
+    "badge": "5 Figures",
+    "charts": [
+      {
+        "title": "ROC-AUC & Precision–Recall Curves",
+        "metric": "Holdout ROC-AUC 0.8964 • PR-AUC 0.7662 • N = 128,756",
+        "src": "/static/graphs/02_roc_auc_curve.png",
+        "caption": "Dual-panel discrimination curves comparing the 48-feature HistGradientBoosting classifier against classical and heuristic baselines on untouched 2016 builds.",
+        "wide": true,
+        "tall": false
+      },
+      {
+        "title": "Holdout Confusion Matrix",
+        "metric": "Val-Selected τ = 0.3655 • TN 100,013 • TP 14,828",
+        "src": "/static/graphs/01_confusion_matrix.png",
+        "caption": "Absolute counts and rates across all 128,756 holdout builds (Specificity 94.62%, FPR 5.38%, Recall 64.32%, FNR 35.68%, Precision 72.27%).",
+        "wide": false,
+        "tall": false
+      },
+      {
+        "title": "Offline CI Compute-Time Savings Pareto Frontier",
+        "metric": "74,993 Total CI Hours • 34.22% Time Saved",
+        "src": "/static/graphs/05_ci_time_savings_pareto.png",
+        "caption": "Trade-off between wall-clock CI compute hours saved and immediate or ≤1-build failure detection under streak-capped safety policies.",
+        "wide": false,
+        "tall": false
+      },
+      {
+        "title": "Probability Calibration & Risk Distribution",
+        "metric": "Expected Calibration Error (ECE) = 0.61%",
+        "src": "/static/graphs/06_calibration_curve.png",
+        "caption": "Reliability diagram and predicted probability separation by actual build outcome, confirming well-calibrated risk scores without post-hoc overconfidence.",
+        "wide": false,
+        "tall": false
+      },
+      {
+        "title": "Decision Threshold vs. Recall & CI Savings",
+        "metric": "Val-90% Recall (τ = 0.0726) • Val-F1 (τ = 0.3655) • Bayes (τ = 0.50)",
+        "src": "/static/graphs/08_threshold_performance_analysis.png",
+        "caption": "Operating-point sweep illustrating how raising or lowering the risk threshold trades precision, recall, and selective test-skipping savings.",
+        "wide": false,
+        "tall": false
+      }
+    ]
+  },
+  {
+    "kicker": "Section B",
+    "title": "Duration Prediction Evaluation",
+    "subtitle": "L1 log-duration regression accuracy, cumulative relative-error coverage, and heavy-tailed runtime outlier characterization across 138,033 untouched holdout builds.",
+    "badge": "2 Figures",
+    "charts": [
+      {
+        "title": "Actual vs. Predicted Duration & Error CDF",
+        "metric": "R² = 0.9209 • MAE = 281.57s • 85.24% Within ±25%",
+        "src": "/static/graphs/04_runtime_actual_vs_predicted.png",
+        "caption": "Log-scale actual-versus-predicted scatter alongside the empirical cumulative distribution of absolute percentage error on holdout builds.",
+        "wide": false,
+        "tall": false
+      },
+      {
+        "title": "Missingness Audit & Heavy-Tailed Duration Quantiles",
+        "metric": "Train p99.9 Cap = 38,086.89s • 34 Raw Columns Audited",
+        "src": "/static/graphs/10_missing_value_and_duration_outliers.png",
+        "caption": "Column-level missingness profile and right-skewed build-duration quantiles justifying L1 log1p-duration training and strict train-only outlier capping.",
+        "wide": false,
+        "tall": false
+      }
+    ]
+  },
+  {
+    "kicker": "Section C",
+    "title": "Model Diagnostics & Dataset Forensics",
+    "subtitle": "Pre-build feature attribution, 7-model benchmark parity, corpus-wide language/outcome distributions, temporal drift (2011–2016), and feature correlation structure.",
+    "badge": "5 Figures",
+    "charts": [
+      {
+        "title": "Top 15 Pre-Build Permutation Importances",
+        "metric": "Holdout PR-AUC Drop • 48 Portable Features",
+        "src": "/static/graphs/03_feature_importance.png",
+        "caption": "Ranked out-of-sample permutation importance measured by test PR-AUC drop, highlighting historical failure momentum and repository context signals.",
+        "wide": false,
+        "tall": false
+      },
+      {
+        "title": "Classifier & Baseline Benchmark Comparison",
+        "metric": "7 Models • Precision / Recall / F1 / ROC-AUC / PR-AUC",
+        "src": "/static/graphs/07_model_comparison_precision_recall_f1.png",
+        "caption": "Side-by-side comparison of Always-Pass, Previous-Build, Rolling-20, Logistic Regression, Random Forest, HGB-Full (57), and HGB-Portable (48).",
+        "wide": false,
+        "tall": false
+      },
+      {
+        "title": "Dataset Build Outcome & Language Failure Distribution",
+        "metric": "925,897 Unique Builds • 948 Repositories",
+        "src": "/static/graphs/09_dataset_status_and_language_distribution.png",
+        "caption": "Corpus-wide breakdown of passed, failed, errored, and canceled outcomes alongside failure-rate variation across primary programming languages.",
+        "wide": false,
+        "tall": false
+      },
+      {
+        "title": "Quarterly Concept Drift (2011–2016) & Optimization Policies",
+        "metric": "Chronological Stability • 2011 Q2 – 2016 Q3",
+        "src": "/static/graphs/12_temporal_drift_and_optimization_policies.png",
+        "caption": "Quarterly build-volume and failure-rate evolution paired with empirical comparison of deterministic and ML-guided CI optimization policies.",
+        "wide": false,
+        "tall": false
+      },
+      {
+        "title": "Pre-Build Feature & Target Spearman Correlation Matrix",
+        "metric": "15 Key Pre-Build Variables • N = 858,368 Labeled Builds",
+        "src": "/static/graphs/11_prebuild_feature_correlation_matrix.png",
+        "caption": "Pairwise Spearman rank correlations across primary pre-build code-churn, history, and target variables confirming absence of post-build leakage.",
+        "wide": false,
+        "heatmap": true
+      }
+    ]
+  }
+] %}
+
 <div class="card">
   <div class="card-header">
     <div>
       <div class="card-title">Empirical Evaluation &amp; Dataset Forensic Curves ({{ "{:,}".format(metadata.get("sample_count", 925897)) }} Builds / {{ "{:,}".format(failure_meta.get("test_samples", 128756)) }} Holdout)</div>
-      <div class="card-subtitle">Reproducibly generated from verified out-of-sample chronological evaluation outputs and raw SHA-256 dataset forensics</div>
+      <div class="card-subtitle">Reproducibly generated from verified out-of-sample chronological evaluation outputs and raw SHA-256 dataset forensics &bull; Click any chart to inspect full resolution</div>
     </div>
+    <span class="badge badge-info">12 Verified Figures</span>
   </div>
-  <div style="padding: 10px 4px;">
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px;">
-      {% for title, img_src in [
-        ("1. Offline CI Compute-Time Savings Pareto Frontier (74,993 CI Hours)", "/static/graphs/05_ci_time_savings_pareto.png"),
-        ("2. ROC-AUC & Precision-Recall Curves (Untouched Holdout N = 128,756)", "/static/graphs/02_roc_auc_curve.png"),
-        ("3. Probability Calibration & Risk Distribution (ECE = 0.61%)", "/static/graphs/06_calibration_curve.png"),
-        ("4. Holdout Confusion Matrix (Val-Selected tau = 0.3655)", "/static/graphs/01_confusion_matrix.png"),
-        ("5. Duration Regression Diagnostics (R² = 0.9209, MAE = 281.57s)", "/static/graphs/04_runtime_actual_vs_predicted.png"),
-        ("6. Top 15 Pre-Build Permutation Importances (Test PR-AUC Drop)", "/static/graphs/03_feature_importance.png"),
-        ("7. Classifier & Baseline Comparison (Precision / Recall / F1 / AUC)", "/static/graphs/07_model_comparison_precision_recall_f1.png"),
-        ("8. Decision Threshold vs. Recall & CI Savings Operating Analysis", "/static/graphs/08_threshold_performance_analysis.png"),
-        ("9. Dataset Build Outcome & Language Failure Distribution (925,897 Builds)", "/static/graphs/09_dataset_status_and_language_distribution.png"),
-        ("10. Column Missingness Audit & Heavy-Tailed Duration Quantiles", "/static/graphs/10_missing_value_and_duration_outliers.png"),
-        ("11. Pre-Build Feature & Target Spearman Correlation Matrix", "/static/graphs/11_prebuild_feature_correlation_matrix.png"),
-        ("12. Quarterly Concept Drift (2011-2016) & Optimization Policy Benchmark", "/static/graphs/12_temporal_drift_and_optimization_policies.png")
-      ] %}
-      <div style="border: 1px solid var(--border-subtle); border-radius: var(--radius-md); overflow: hidden; background: rgba(13, 20, 38, 0.6);">
-        <div style="padding: 10px 14px; font-weight: 700; font-size: 0.82rem; border-bottom: 1px solid var(--border-subtle); background: var(--bg-surface-elevated);">
-          {{ title }}
+
+  <div class="ml-eval-wrapper">
+    {% for section in ml_chart_sections %}
+    <section class="ml-eval-section" aria-label="{{ section.title }}">
+      <div class="ml-eval-section-header">
+        <div>
+          <div class="ml-eval-section-kicker">{{ section.kicker }}</div>
+          <h3 class="ml-eval-section-title">{{ section.title }}</h3>
+          <p class="ml-eval-section-subtitle">{{ section.subtitle }}</p>
         </div>
-        <img src="{{ img_src }}" alt="{{ title }}" style="width: 100%; height: auto; display: block;" loading="lazy">
+        <span class="badge badge-info">{{ section.badge }}</span>
       </div>
-      {% endfor %}
+
+      <div class="ml-eval-grid">
+        {% for chart in section.charts %}
+        <article class="ml-eval-card{% if chart.wide %} ml-eval-card--wide{% endif %}{% if chart.heatmap %} ml-eval-card--heatmap{% endif %}">
+          <div class="ml-eval-card-header">
+            <div class="ml-eval-card-title-group">
+              <div class="ml-eval-card-title">{{ chart.title }}</div>
+              <div class="ml-eval-card-metric">{{ chart.metric }}</div>
+            </div>
+            <button type="button" class="ml-eval-zoom-btn" aria-label="Expand {{ chart.title }} full resolution" title="Inspect full resolution">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="15 3 21 3 21 9"></polyline>
+                <polyline points="9 21 3 21 3 15"></polyline>
+                <line x1="21" y1="3" x2="14" y2="10"></line>
+                <line x1="3" y1="21" x2="10" y2="14"></line>
+              </svg>
+              <span>Expand</span>
+            </button>
+          </div>
+          <div class="ml-eval-stage">
+            <img class="ml-eval-img" src="{{ chart.src }}" alt="{{ chart.title }}" style="max-width: 100%; height: auto; display: block;" loading="lazy" decoding="async">
+            <div class="ml-eval-fallback" role="status">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                <polyline points="21 15 16 10 5 21"></polyline>
+              </svg>
+              <strong>Evaluation figure unavailable</strong>
+              <span>Asset <code class="code-inline">{{ chart.src }}</code> could not be loaded.</span>
+            </div>
+          </div>
+          <div class="ml-eval-caption">{{ chart.caption }}</div>
+        </article>
+        {% endfor %}
+      </div>
+    </section>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- Full-Resolution ML Chart Lightbox Modal -->
+<div class="modal-backdrop" id="mlChartLightbox" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="mlLightboxTitle">
+  <div class="modal-container ml-lightbox-container">
+    <div class="modal-header">
+      <div class="modal-title" id="mlLightboxTitle">ML Evaluation Figure</div>
+      <button type="button" class="modal-close-btn" id="mlLightboxCloseBtn" aria-label="Close figure preview">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+    <div class="ml-lightbox-body">
+      <div class="ml-lightbox-stage">
+        <img id="mlLightboxImg" class="ml-lightbox-img" src="" alt="">
+      </div>
+      <div id="mlLightboxCaption" class="ml-lightbox-caption"></div>
     </div>
   </div>
 </div>
@@ -417,6 +587,7 @@
     const riskValues = {{ risk_chart_values | tojson }};
     initAIInsightsCharts(riskLabels, riskValues);
     initStatusFilter("predictionsFilter", "predictionsTable", 2);
+    initMLChartGallery();
   });
 </script>
 {% endblock %}
