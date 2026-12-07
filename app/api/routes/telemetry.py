@@ -9,6 +9,7 @@ from enum import Enum
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.security import verify_runner_token
@@ -187,7 +188,7 @@ def record_telemetry(
             )
             run.total_duration_sec = max(0.0, round((completed_tz - start_tz).total_seconds(), 2))
 
-    # 2. Upsert telemetry record
+    # 2. Idempotent upsert of telemetry record (handles concurrent duplicate deliveries safely)
     existing = db.query(Telemetry).filter(Telemetry.pipeline_run_id == req.pipeline_run_id).first()
     if existing:
         existing.cpu_percent_avg = req.cpu_percent_avg
@@ -195,6 +196,8 @@ def record_telemetry(
         existing.disk_io_mb = req.disk_io_mb
         existing.runner_os = req.runner_os
         telemetry_obj = existing
+        db.commit()
+        db.refresh(telemetry_obj)
     else:
         telemetry_obj = Telemetry(
             pipeline_run_id=req.pipeline_run_id,
@@ -204,9 +207,28 @@ def record_telemetry(
             runner_os=req.runner_os,
         )
         db.add(telemetry_obj)
-
-    db.commit()
-    db.refresh(telemetry_obj)
+        try:
+            db.commit()
+            db.refresh(telemetry_obj)
+        except IntegrityError:
+            db.rollback()
+            existing_after_race = (
+                db.query(Telemetry)
+                .filter(Telemetry.pipeline_run_id == req.pipeline_run_id)
+                .first()
+            )
+            if existing_after_race is None:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail=f"PipelineRun '{req.pipeline_run_id}' does not exist.",
+                ) from None
+            existing_after_race.cpu_percent_avg = req.cpu_percent_avg
+            existing_after_race.memory_mb_peak = req.memory_mb_peak
+            existing_after_race.disk_io_mb = req.disk_io_mb
+            existing_after_race.runner_os = req.runner_os
+            db.commit()
+            db.refresh(existing_after_race)
+            telemetry_obj = existing_after_race
 
     return {
         "success": True,

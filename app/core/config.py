@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     """System-wide configuration settings with validation."""
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=str(BASE_DIR / ".env"),
         env_file_encoding="utf-8",
         extra="ignore",
     )

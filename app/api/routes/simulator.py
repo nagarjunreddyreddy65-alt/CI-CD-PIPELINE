@@ -25,6 +25,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.core.config import BASE_DIR
+from app.core.security import verify_simulator_access
 from app.database.models import PipelineRun, SecurityScan, Telemetry
 from app.database.session import get_db
 from app.optimization.decision_engine import DecisionEngine
@@ -90,6 +91,7 @@ def get_pareto_and_catalog() -> dict[str, Any]:
 def run_interactive_simulation(
     req: SimulationRequest,
     db: Session = Depends(get_db),
+    _authorized: bool = Depends(verify_simulator_access),
 ) -> dict[str, Any]:
     entries = [
         {
@@ -118,6 +120,14 @@ def run_interactive_simulation(
         override_prev_failed=req.prev_build_failed,
         override_roll5=req.rolling_fail_rate_5,
     )
+
+    # Explicitly tag simulator-created runs so they never contaminate live CI KPIs
+    if plan.pipeline_run_id:
+        sim_run = db.query(PipelineRun).filter(PipelineRun.id == plan.pipeline_run_id).first()
+        if sim_run is not None:
+            sim_run.execution_source = "simulator"
+            sim_run.is_simulated = True
+            db.commit()
 
     actual_dur = 0.0
     pytest_status = "PLANNED_ONLY"
@@ -195,7 +205,10 @@ def run_interactive_simulation(
 
 
 @router.post("/security-scan")
-def run_live_security_audit(db: Session = Depends(get_db)) -> dict[str, Any]:
+def run_live_security_audit(
+    db: Session = Depends(get_db),
+    _authorized: bool = Depends(verify_simulator_access),
+) -> dict[str, Any]:
     results = SecurityScanner.scan_directory(str(Path(BASE_DIR) / "sample_app"))
     latest_run = db.query(PipelineRun).order_by(PipelineRun.created_at.desc()).first()
     if latest_run is None:

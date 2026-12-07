@@ -228,6 +228,8 @@ def collect_git_and_history_context(
         for rec in reversed(hist_records):
             if rec.get("project", project_name) != project_name:
                 continue
+            if str(rec.get("branch", "main")) != branch:
+                continue
             if rec.get("decision") == "FAST_PATH_SKIP_HEAVY":
                 consecutive_skips += 1
             else:

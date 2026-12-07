@@ -123,6 +123,10 @@ class PipelineRun(Base):
     completed_at = Column(DateTime(timezone=True), nullable=True)
     # Bootstrap scenarios are retained for demonstrations but excluded from live KPIs.
     is_seeded = Column(Boolean, default=False, nullable=False)
+    # Explicit record provenance (backward-compatible; existing historical rows default to 'unknown').
+    execution_source = Column(String(40), default="unknown", nullable=False, index=True)
+    is_simulated = Column(Boolean, default=False, nullable=False)
+    is_test_data = Column(Boolean, default=False, nullable=False)
 
     repository = relationship("Repository", back_populates="pipeline_runs")
     commit = relationship("Commit", back_populates="pipeline_runs")

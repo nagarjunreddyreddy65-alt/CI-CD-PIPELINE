@@ -42,16 +42,41 @@ templates = Jinja2Templates(directory=TEMPLATE_DIR)
 _model_manager_singleton: ModelManager | None = None
 
 
+def _is_non_production_run(run: PipelineRun) -> bool:
+    """Returns True for seeded, simulated, or test-generated pipeline runs."""
+    if bool(getattr(run, "is_seeded", False)):
+        return True
+    if bool(getattr(run, "is_simulated", False)):
+        return True
+    if bool(getattr(run, "is_test_data", False)):
+        return True
+    source = str(getattr(run, "execution_source", "unknown") or "unknown").lower()
+    return source in ("seeded", "simulator", "test")
+
+
 def compute_dashboard_aggregations(
     runs: list[PipelineRun], plans: list[ExecutionPlan] | None = None
 ) -> dict[str, any]:
     """
-    Aggregate real runner activity separately from bootstrap/demo scenarios.
+    Aggregate genuine runner activity separately from seeded, simulated, and test scenarios.
     Optimization rate is based only on runs with an explicit OPTIMIZED/FULL_SUITE plan.
     Queue wait is measured from plan/run creation to the runner's recorded started_at.
     """
     seeded_runs = [run for run in runs if bool(getattr(run, "is_seeded", False))]
-    live_runs = [run for run in runs if not bool(getattr(run, "is_seeded", False))]
+    simulated_runs = [run for run in runs if bool(getattr(run, "is_simulated", False))]
+    test_runs = [run for run in runs if bool(getattr(run, "is_test_data", False))]
+    live_runs = [run for run in runs if not _is_non_production_run(run)]
+    unknown_provenance_runs = [
+        run
+        for run in live_runs
+        if str(getattr(run, "execution_source", "unknown") or "unknown").lower() == "unknown"
+    ]
+    genuine_ci_runs = [
+        run
+        for run in live_runs
+        if str(getattr(run, "execution_source", "unknown") or "unknown").lower()
+        in ("github_actions", "local_ci")
+    ]
 
     total_runs = len(live_runs)
     successful_runs = sum(1 for run in live_runs if run.status == "SUCCESS")
@@ -138,7 +163,9 @@ def compute_dashboard_aggregations(
         plans = []
     live_plans = [
         plan for plan in plans
-        if plan.pipeline_run is not None and not bool(getattr(plan.pipeline_run, "is_seeded", False))
+        if plan.pipeline_run is not None
+        and not _is_non_production_run(plan.pipeline_run)
+        and plan.pipeline_run.status in ("SUCCESS", "FAILED")
     ]
     optimized_plans = [
         plan for plan in live_plans
@@ -149,11 +176,59 @@ def compute_dashboard_aggregations(
         1,
     )
 
+    safety_fallback_count = sum(
+        1 for run in live_runs if bool(getattr(run, "fallback_triggered", False))
+    )
+    confidence_samples: list[float] = []
+    duration_err_samples: list[float] = []
+    for run in live_runs:
+        preds = getattr(run, "predictions", None) or []
+        for pred in preds:
+            prob = getattr(pred, "predicted_failure_probability", None)
+            if prob is not None:
+                confidence_samples.append(max(float(prob), 1.0 - float(prob)))
+            pred_dur = getattr(pred, "predicted_duration_sec", None)
+            actual_dur = float(getattr(run, "total_duration_sec", 0.0) or 0.0)
+            if (
+                pred_dur is not None
+                and run.status in ("SUCCESS", "FAILED")
+                and actual_dur > 0.0
+            ):
+                duration_err_samples.append(abs(float(pred_dur) - actual_dur))
+
+    avg_prediction_confidence = (
+        round(sum(confidence_samples) / len(confidence_samples), 4)
+        if confidence_samples
+        else None
+    )
+    avg_duration_prediction_error_sec = (
+        round(sum(duration_err_samples) / len(duration_err_samples), 2)
+        if duration_err_samples
+        else None
+    )
+    success_rate_pct = (
+        round((successful_runs / len(terminal_completed_runs)) * 100.0, 1)
+        if terminal_completed_runs
+        else None
+    )
+    completed_with_telemetry = sum(
+        1 for run in terminal_completed_runs if getattr(run, "telemetry", None) is not None
+    )
+    telemetry_completeness_pct = (
+        round((completed_with_telemetry / len(terminal_completed_runs)) * 100.0, 1)
+        if terminal_completed_runs
+        else None
+    )
+
     return {
         "total_runs": total_runs,
         "all_runs_total": len(runs),
         "live_runs_count": total_runs,
+        "genuine_ci_runs_count": len(genuine_ci_runs),
+        "unknown_provenance_runs_count": len(unknown_provenance_runs),
         "seeded_runs_count": len(seeded_runs),
+        "simulated_runs_count": len(simulated_runs),
+        "test_runs_count": len(test_runs),
         "successful_runs": successful_runs,
         "failed_runs": failed_runs,
         "aborted_runs": aborted_runs,
@@ -162,6 +237,8 @@ def compute_dashboard_aggregations(
         "pending_runs": pending_runs,
         "completed_runs_count": len(completed_runs),
         "terminal_completed_count": len(terminal_completed_runs),
+        "telemetry_completeness_pct": telemetry_completeness_pct,
+        "success_rate_pct": success_rate_pct,
         "failure_rate_pct": failure_rate_pct,
         "avg_duration_sec": avg_duration,
         "avg_queue_wait_sec": avg_queue_wait,
@@ -174,8 +251,11 @@ def compute_dashboard_aggregations(
         "planned_optimized_runs": planned_optimized_runs,
         "optimized_runs": planned_optimized_runs,
         "fallback_runs": fallback_runs,
+        "safety_fallback_count": safety_fallback_count,
         "unplanned_runs": unplanned_runs,
         "eligible_runs_count": eligible_runs,
+        "avg_prediction_confidence": avg_prediction_confidence,
+        "avg_duration_prediction_error_sec": avg_duration_prediction_error_sec,
         "optimization_rate_pct": round((planned_optimized_runs / eligible_runs) * 100.0, 1)
         if eligible_runs else 0.0,
         "fallback_rate_pct": round((fallback_runs / eligible_runs) * 100.0, 1)
@@ -504,7 +584,11 @@ def get_optimization_page(request: Request, db: Session = Depends(get_db)):
 @router.get("/dashboard/security", response_class=HTMLResponse)
 def get_security_page(request: Request, db: Session = Depends(get_db)):
     """Page E: Security & Compliance."""
-    scans = db.query(SecurityScan).order_by(SecurityScan.executed_at.desc()).all()
+    all_scans = db.query(SecurityScan).order_by(SecurityScan.executed_at.desc()).all()
+    scans = [
+        s for s in all_scans
+        if s.pipeline_run is None or not _is_non_production_run(s.pipeline_run)
+    ]
     total_scans = len(scans)
     blocked_releases = sum(
         1 for s in scans if s.status == "FAILED" or s.highest_severity in ("HIGH", "CRITICAL")
@@ -544,8 +628,13 @@ def get_security_page(request: Request, db: Session = Depends(get_db)):
 @router.get("/dashboard/observability", response_class=HTMLResponse)
 def get_observability_page(request: Request, db: Session = Depends(get_db)):
     """Page F: Observability & Telemetry."""
-    telemetries = db.query(Telemetry).order_by(Telemetry.collected_at.desc()).limit(20).all()
-    all_time_telemetry_count = db.query(Telemetry).count()
+    all_tel = db.query(Telemetry).order_by(Telemetry.collected_at.desc()).all()
+    live_tel = [
+        t for t in all_tel
+        if t.pipeline_run is None or not _is_non_production_run(t.pipeline_run)
+    ]
+    telemetries = live_tel[:20]
+    all_time_telemetry_count = len(live_tel)
     recent_records_count = len(telemetries)
 
     avg_cpu = (
@@ -608,9 +697,15 @@ def get_observability_page(request: Request, db: Session = Depends(get_db)):
     else:
         anomaly_status = "PENDING_TELEMETRY"
 
-    # Correlate failure events from failed pipeline runs
+    # Correlate failure events from live failed pipeline runs only
     correlator = EventCorrelator()
-    failed_runs = db.query(PipelineRun).filter(PipelineRun.status.in_(("FAILED", "ABORTED"))).all()
+    failed_runs = [
+        fr
+        for fr in db.query(PipelineRun)
+        .filter(PipelineRun.status.in_(("FAILED", "ABORTED")))
+        .all()
+        if not _is_non_production_run(fr)
+    ]
     events = []
     for fr in failed_runs:
         events.append(

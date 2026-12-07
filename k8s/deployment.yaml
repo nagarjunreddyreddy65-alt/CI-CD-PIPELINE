@@ -59,7 +59,7 @@ spec:
               memory: "1Gi"
           readinessProbe:
             httpGet:
-              path: /api/v1/health
+              path: /api/v1/ready
               port: 8000
             initialDelaySeconds: 5
             periodSeconds: 10

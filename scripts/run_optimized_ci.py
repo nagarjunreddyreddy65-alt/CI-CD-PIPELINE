@@ -521,7 +521,7 @@ def main():
             "author_email": commit_meta["author_email"],
             "commit_message": commit_meta["commit_message"],
             "changed_files": changed_files,
-            "risk_threshold": 0.50,
+            "risk_threshold": 0.3655,
         }
 
         try:

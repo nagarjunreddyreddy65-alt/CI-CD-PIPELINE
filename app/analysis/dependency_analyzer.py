@@ -209,7 +209,7 @@ class ASTDependencyAnalyzer:
         """
         dep_graph = DependencyGraph()
         module_path_map: dict[str, str] = {}
-        target_dirs = target_dirs or ["app", "sample_app", "tests", "tests_sample_app"]
+        target_dirs = target_dirs or ["app", "src", "sample_app", "tests", "tests_sample_app"]
 
         # 1. Discover all Python files and register nodes
         for folder in target_dirs:

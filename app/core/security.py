@@ -42,10 +42,30 @@ def verify_admin_token(
 ) -> bool:
     """
     Validates administrative authorization token for privileged management endpoints.
-    Accepts X-Admin-Token (or X-Runner-Token in development/testing mode for backward compatibility).
+    In production, strictly enforces X-Admin-Token matching ADMIN_API_KEY (never accepts
+    runner tokens). In development/testing, permits X-Runner-Token for local compatibility.
     """
     token_admin = x_admin_token if isinstance(x_admin_token, str) else None
     token_runner = x_runner_token if isinstance(x_runner_token, str) else None
+
+    if settings.ENVIRONMENT == "production":
+        if not token_admin and not token_runner:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Missing runner authentication token or administrative token (X-Admin-Token required in production)",
+            )
+        if not token_admin:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Invalid runner authentication token or administrative token (X-Admin-Token required in production)",
+            )
+        if not settings.ADMIN_API_KEY or not hmac.compare_digest(token_admin, settings.ADMIN_API_KEY):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Invalid administrative token",
+            )
+        return True
+
     token_to_check = token_admin or token_runner
 
     if settings.ENVIRONMENT == "testing" and not token_to_check:
@@ -63,6 +83,34 @@ def verify_admin_token(
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Invalid runner authentication token or administrative token",
+        )
+    return True
+
+
+def verify_simulator_access(
+    x_admin_token: str | None = Header(None, alias="X-Admin-Token"),
+    x_runner_token: str | None = Header(None, alias="X-Runner-Token"),
+) -> bool:
+    """
+    Guards state-mutating / subprocess-executing simulator endpoints in production.
+    Allows interactive local use in development/testing environments.
+    """
+    if settings.ENVIRONMENT != "production":
+        return True
+    token = (x_admin_token if isinstance(x_admin_token, str) else None) or (
+        x_runner_token if isinstance(x_runner_token, str) else None
+    )
+    if not token:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication token required for simulator execution in production",
+        )
+    valid_admin = bool(settings.ADMIN_API_KEY) and hmac.compare_digest(token, settings.ADMIN_API_KEY)
+    valid_runner = bool(settings.RUNNER_API_KEY) and hmac.compare_digest(token, settings.RUNNER_API_KEY)
+    if not (valid_admin or valid_runner):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Invalid authentication token for simulator execution",
         )
     return True
 

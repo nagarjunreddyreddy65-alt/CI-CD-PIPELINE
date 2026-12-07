@@ -26,3 +26,10 @@ data/*.csv.gz
 data/*.parquet
 risk.json
 history.json
+research/
+scratch/
+tests/
+tests_sample_app/
+docs/
+*_REPORT.md
+POST_SYNC_*

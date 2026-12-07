@@ -10,12 +10,33 @@ from typing import Any
 import joblib
 import pandas as pd
 
+from cicd_opt.features import PORTABLE
 from cicd_opt.runtime.collect import collect_git_and_history_context
 
 CRITICAL_PATH_TOKENS = (
     "migrations/", "alembic/", "auth", "security", "payment", "billing",
-    ".github/workflows/", "jenkinsfile", "dockerfile", "k8s/", "helm/",
+    ".github/workflows/", "jenkinsfile", "dockerfile", "docker-compose",
+    "k8s/", "helm/", "requirements", "pyproject.toml", "poetry.lock",
+    "uv.lock", "pipfile", "models.py", ".sql", "jwt", "crypto", "permission",
 )
+
+
+def _fallback_run_full(mode: str, reason: str) -> dict[str, Any]:
+    """Deterministic fail-safe decision when ML artifacts or features are unavailable."""
+    return {
+        "decision": "RUN_FULL",
+        "skip_heavy_stages": False,
+        "failure_probability": 1.0,
+        "risk_threshold": 0.07223,
+        "mode": mode,
+        "predicted_full_duration_sec": 0.0,
+        "estimated_time_saved_sec": 0.0,
+        "safety_override": True,
+        "fallback_used": True,
+        "reasons": [reason],
+        "model_version": "fallback-deterministic",
+        "evaluated_at": datetime.now(UTC).isoformat(),
+    }
 
 
 def _critical_files_touched(touched: list[str]) -> list[str]:
@@ -41,11 +62,21 @@ def score_dataframe(
     history_corrupted: bool = False,
     event_name: str = "",
 ) -> dict[str, Any]:
-    fail_model = joblib.load(models_dir / "failure_portable.joblib")
-    dur_model = joblib.load(models_dir / "duration_portable.joblib")
+    missing_cols = [c for c in PORTABLE if c not in features_df.columns]
+    if missing_cols or len(features_df) == 0:
+        return _fallback_run_full(
+            mode,
+            f"invalid_feature_schema:missing={len(missing_cols)},rows={len(features_df)}",
+        )
 
-    p_fail = float(fail_model.predict_proba_pos(features_df)[0])
-    pred_sec = float(dur_model.predict_seconds(features_df)[0])
+    try:
+        fail_model = joblib.load(models_dir / "failure_portable.joblib")
+        dur_model = joblib.load(models_dir / "duration_portable.joblib")
+        ordered_df = features_df[PORTABLE]
+        p_fail = float(fail_model.predict_proba_pos(ordered_df)[0])
+        pred_sec = float(dur_model.predict_seconds(ordered_df)[0])
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, RuntimeError, EOFError) as exc:
+        return _fallback_run_full(mode, f"model_load_or_inference_failed:{type(exc).__name__}")
 
     # Load validation-calibrated replay threshold if available, else fall back to model threshold
     tau = float(fail_model.thresholds.get("high_recall_90", 0.10))

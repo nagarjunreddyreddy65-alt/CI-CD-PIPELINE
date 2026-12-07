@@ -163,11 +163,12 @@ def train_models(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(e),
         )
-    except (OSError, RuntimeError) as e:
+    except (OSError, RuntimeError):
+        logger.exception("Model training failed with an internal runtime error")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Model training failed: {e!s}",
-        )
+            detail="Model training failed due to an internal server error.",
+        ) from None
 
 
 @router.get(

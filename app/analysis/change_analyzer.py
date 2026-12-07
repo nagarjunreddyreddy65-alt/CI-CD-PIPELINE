@@ -102,24 +102,24 @@ class ChangeAnalyzer:
     ]
 
     DEPENDENCY_MANIFEST_PATTERNS: ClassVar[list[re.Pattern[str]]] = [
-        re.compile(r"(?i)^requirements.*\.txt$"),
-        re.compile(r"(?i)^pyproject\.toml$"),
-        re.compile(r"(?i)^setup\.(py|cfg)$"),
-        re.compile(r"(?i)^Pipfile$"),
+        re.compile(r"(?i)(^|.*/)requirements.*\.txt$"),
+        re.compile(r"(?i)(^|.*/)pyproject\.toml$"),
+        re.compile(r"(?i)(^|.*/)setup\.(py|cfg)$"),
+        re.compile(r"(?i)(^|.*/)Pipfile$"),
     ]
 
     LOCK_FILE_PATTERNS: ClassVar[list[re.Pattern[str]]] = [
-        re.compile(r"(?i)^uv\.lock$"),
-        re.compile(r"(?i)^poetry\.lock$"),
-        re.compile(r"(?i)^Pipfile\.lock$"),
-        re.compile(r"(?i)^package-lock\.json$"),
+        re.compile(r"(?i)(^|.*/)uv\.lock$"),
+        re.compile(r"(?i)(^|.*/)poetry\.lock$"),
+        re.compile(r"(?i)(^|.*/)Pipfile\.lock$"),
+        re.compile(r"(?i)(^|.*/)package-lock\.json$"),
     ]
 
     CI_WORKFLOW_PATTERNS: ClassVar[list[re.Pattern[str]]] = [
         re.compile(r"(?i)^\.github/workflows/.*\.ya?ml$"),
-        re.compile(r"(?i)^Dockerfile.*$"),
-        re.compile(r"(?i)^docker-compose.*\.ya?ml$"),
-        re.compile(r"(?i)^\.gitlab-ci\.yml$"),
+        re.compile(r"(?i)(^|.*/)Dockerfile.*$"),
+        re.compile(r"(?i)(^|.*/)docker-compose.*\.ya?ml$"),
+        re.compile(r"(?i)(^|.*/)\.gitlab-ci\.yml$"),
     ]
 
     TEST_PATTERNS: ClassVar[list[re.Pattern[str]]] = [

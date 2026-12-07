@@ -41,7 +41,11 @@ def reconcile_stale_runs(
     now = datetime.now(UTC)
     cutoff = now - timedelta(hours=stale_threshold_hours)
 
-    all_running = db.query(PipelineRun).filter(PipelineRun.status == "RUNNING").all()
+    all_running = (
+        db.query(PipelineRun)
+        .filter(PipelineRun.status.in_(["RUNNING", "PENDING"]))
+        .all()
+    )
 
     reconciled = []
     active_skipped = []

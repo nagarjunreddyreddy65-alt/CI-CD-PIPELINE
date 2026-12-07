@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 
 from app.analysis.dependency_analyzer import ASTDependencyAnalyzer
 from app.analysis.test_mapper import TestDependencyMapper
+from app.core.config import BASE_DIR
 from app.core.security import verify_runner_token
 
 router = APIRouter(prefix="/analysis", tags=["Code & AST Dependency Analysis"])
@@ -49,7 +50,7 @@ def _validate_repo_path(repo_input: str | None) -> str:
             detail=f"Invalid repository path: path traversal or absolute/drive/UNC path is forbidden ('{path_val}')",
         )
 
-    approved_root = os.path.abspath(os.getcwd())
+    approved_root = os.path.abspath(str(BASE_DIR))
     candidate_dir = os.path.abspath(os.path.join(approved_root, clean_repo))
     real_candidate = os.path.realpath(candidate_dir)
     real_approved = os.path.realpath(approved_root)

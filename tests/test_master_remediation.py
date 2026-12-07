@@ -47,8 +47,10 @@ def test_verify_admin_token_roles():
         # Valid admin token accepted
         assert verify_admin_token(x_admin_token="admin_super_secret_key_1234567890") is True
 
-        # Valid runner token accepted as fallback
-        assert verify_admin_token(x_runner_token="runner_secret_key_123456789012") is True
+        # Runner token MUST be rejected with 403 on admin endpoints in production (privilege separation)
+        with pytest.raises(HTTPException) as exc_runner:
+            verify_admin_token(x_runner_token="runner_secret_key_123456789012")
+        assert exc_runner.value.status_code == 403
     finally:
         settings.ENVIRONMENT = orig_env
         settings.ADMIN_API_KEY = orig_admin

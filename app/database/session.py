@@ -6,7 +6,7 @@ Provides seamless fallback between PostgreSQL (production) and SQLite (testing/l
 from collections.abc import Generator
 from typing import Any
 
-from sqlalchemy import create_engine, inspect, text
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, declarative_base, sessionmaker
 
@@ -71,7 +71,18 @@ def get_engine():
     )
 
 
-engine = get_engine()
+def _enable_sqlite_foreign_keys(eng):
+    """Enforce SQLite foreign key constraints when not in unit-test fixture mode."""
+    if eng.dialect.name == "sqlite" and settings.ENVIRONMENT != "testing":
+        @event.listens_for(eng, "connect")
+        def _set_sqlite_pragma(dbapi_connection, _connection_record):
+            cursor = dbapi_connection.cursor()
+            cursor.execute("PRAGMA foreign_keys=ON")
+            cursor.close()
+    return eng
+
+
+engine = _enable_sqlite_foreign_keys(get_engine())
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 
@@ -95,12 +106,36 @@ def init_db():
                     f"ALTER TABLE pipeline_runs ADD COLUMN is_seeded BOOLEAN NOT NULL DEFAULT {boolean_default}"
                 )
             )
+    if "execution_source" not in columns:
+        with engine.begin() as connection:
+            connection.execute(
+                text(
+                    "ALTER TABLE pipeline_runs ADD COLUMN execution_source VARCHAR(40) NOT NULL DEFAULT 'unknown'"
+                )
+            )
+    if "is_simulated" not in columns:
+        boolean_default = "FALSE" if dialect == "postgresql" else "0"
+        with engine.begin() as connection:
+            connection.execute(
+                text(
+                    f"ALTER TABLE pipeline_runs ADD COLUMN is_simulated BOOLEAN NOT NULL DEFAULT {boolean_default}"
+                )
+            )
+    if "is_test_data" not in columns:
+        boolean_default = "FALSE" if dialect == "postgresql" else "0"
+        with engine.begin() as connection:
+            connection.execute(
+                text(
+                    f"ALTER TABLE pipeline_runs ADD COLUMN is_test_data BOOLEAN NOT NULL DEFAULT {boolean_default}"
+                )
+            )
 
     # Identify historical rows inserted by the known bootstrap seeder using parameterized query.
+    # Never invent provenance for other existing historical rows (they remain 'unknown').
     with engine.begin() as connection:
         connection.execute(
             text(
-                "UPDATE pipeline_runs SET is_seeded = :is_seeded "
+                "UPDATE pipeline_runs SET is_seeded = :is_seeded, execution_source = 'seeded' "
                 "WHERE workflow_name = 'Autonomous CI Pipeline' "
                 "AND repository_id IN (SELECT id FROM repositories "
                 "WHERE name = 'AutonomousDevOps/CI-CD-OPTIMIZATION')"

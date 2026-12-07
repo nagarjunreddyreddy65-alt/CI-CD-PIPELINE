@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 
 from app.analysis.change_analyzer import ChangeAnalysisResult, ChangeAnalyzer
 from app.analysis.test_mapper import TestDependencyMapper, TestMappingResult
+from app.core.config import BASE_DIR, settings
 from app.core.logging import logger
 from app.database.models import (
     AuditLog,
@@ -83,7 +84,7 @@ class DecisionEngine:
         safety_evaluator: SafetyPolicyEvaluator | None = None,
         test_selector: TestSelector | None = None,
     ):
-        self.root_dir = os.path.abspath(root_dir or ".")
+        self.root_dir = os.path.abspath(root_dir or str(BASE_DIR))
         self.change_analyzer = ChangeAnalyzer(self.root_dir)
         self.test_mapper = TestDependencyMapper(self.root_dir)
         self.model_manager = model_manager or ModelManager()
@@ -102,7 +103,7 @@ class DecisionEngine:
         historical_failure_rate: float = 0.05,
         previous_execution_duration: float = 25.0,
         historical_runs_count: int = 20,
-        risk_threshold: float = 0.50,
+        risk_threshold: float | None = None,
         db: Session | None = None,
         repository_name: str | None = None,
         commit_hash: str | None = None,
@@ -113,6 +114,7 @@ class DecisionEngine:
         trigger_event: str = "push",
         override_prev_failed: float | None = None,
         override_roll5: float | None = None,
+        max_consecutive_skips: int | None = None,
     ) -> ExecutionPlanResult:
         """
         Executes end-to-end plan generation workflow:
@@ -124,6 +126,9 @@ class DecisionEngine:
         6. Selects tests & computes reduction metrics.
         7. Persists execution record to DB if session provided.
         """
+        effective_risk_threshold = (
+            float(settings.RISK_THRESHOLD) if risk_threshold is None else float(risk_threshold)
+        )
         all_tests = self.test_mapper.discover_all_test_functions()
 
         # Step 1: Change Analysis
@@ -143,15 +148,28 @@ class DecisionEngine:
         eff_roll5: float | None = override_roll5
         eff_roll20: float | None = None
         eff_bsf: float | None = None
+        consecutive_optimized_streak = 0
         if db is not None:
             try:
+                run_query = db.query(PipelineRun).filter(
+                    PipelineRun.status.in_(["SUCCESS", "FAILED"]),
+                    PipelineRun.is_seeded.is_(False),
+                )
+                if hasattr(PipelineRun, "is_simulated"):
+                    run_query = run_query.filter(PipelineRun.is_simulated.is_(False))
+                if hasattr(PipelineRun, "is_test_data"):
+                    run_query = run_query.filter(PipelineRun.is_test_data.is_(False))
                 completed_db_runs = (
-                    db.query(PipelineRun)
-                    .filter(PipelineRun.status.in_(["SUCCESS", "FAILED"]))
+                    run_query
                     .order_by(PipelineRun.created_at.desc())
                     .limit(50)
                     .all()
                 )
+                for r in completed_db_runs:
+                    if bool(getattr(r, "is_optimized", False)):
+                        consecutive_optimized_streak += 1
+                    else:
+                        break
                 effective_historical_runs = len(completed_db_runs)
                 if effective_historical_runs >= 15:
                     failed_runs = sum(1 for r in completed_db_runs if r.status == "FAILED")
@@ -362,8 +380,14 @@ class DecisionEngine:
 
         # High risk threshold policy check (Risk threshold evaluation)
         high_risk_triggered = False
-        if fail_prob >= risk_threshold:
+        if fail_prob >= effective_risk_threshold:
             high_risk_triggered = True
+
+        # Optional consecutive skip-streak cap when explicitly configured
+        skip_streak_exceeded = (
+            max_consecutive_skips is not None
+            and consecutive_optimized_streak >= max_consecutive_skips
+        )
 
         # Final Decision Formulation
         triggered_rules_names = [t.rule_code.value for t in safety_res.triggered_rules]
@@ -380,10 +404,21 @@ class DecisionEngine:
                 f"Full test suite required by deterministic safety policy: {fallback_reason}."
             )
             force_full = True
+        elif skip_streak_exceeded:
+            decision = ExecutionDecision.FULL_SUITE
+            fallback_triggered = True
+            fallback_reason = (
+                f"Consecutive Skip-Streak Cap: {consecutive_optimized_streak} prior optimized runs reached max limit (3)"
+            )
+            decision_reason = (
+                "Full test suite forced after reaching maximum consecutive optimized runs (3)."
+            )
+            force_full = True
+            triggered_rules_names.append("CONSECUTIVE_SKIP_STREAK_CAP")
         elif high_risk_triggered:
             decision = ExecutionDecision.FULL_SUITE
             fallback_triggered = True
-            fallback_reason = f"High Failure Risk Policy: Predicted failure probability {fail_prob:.1%} >= threshold {risk_threshold:.1%}"
+            fallback_reason = f"High Failure Risk Policy: Predicted failure probability {fail_prob:.1%} >= threshold {effective_risk_threshold:.1%}"
             decision_reason = (
                 f"Full test suite triggered as safety precaution due to high predicted pipeline failure risk "
                 f"({fail_prob:.1%})."
@@ -443,6 +478,11 @@ class DecisionEngine:
         )
 
         # Step 7: Database Persistence (if session provided)
+        sensitive_paths = {
+            f.path
+            for f in change_res.files
+            if f.is_sensitive
+        }
         if db is not None:
             self._persist_to_db(
                 db=db,
@@ -455,6 +495,8 @@ class DecisionEngine:
                 author_name=author_name,
                 author_email=author_email,
                 commit_message=commit_message,
+                trigger_event=trigger_event,
+                sensitive_paths=sensitive_paths,
             )
 
         return plan_result
@@ -471,6 +513,8 @@ class DecisionEngine:
         author_name: str,
         author_email: str,
         commit_message: str,
+        trigger_event: str = "push",
+        sensitive_paths: set[str] | None = None,
     ) -> None:
         """Persists repository, commit, pipeline run, execution plan, and audit logs to PostgreSQL/SQLite."""
         try:
@@ -507,15 +551,17 @@ class DecisionEngine:
                 db.add(commit)
                 db.flush()
 
-                # Record changed files
+                # Record changed files with actual per-file sensitivity (not plan fallback flag)
+                sens = sensitive_paths or set()
                 for item in changed_file_entries:
+                    fp = item.get("file_path", "")
                     cf = ChangedFile(
                         commit_id=commit.id,
-                        file_path=item.get("file_path", ""),
+                        file_path=fp,
                         change_type=item.get("change_type", "MODIFIED"),
                         lines_added=item.get("lines_added", 0),
                         lines_deleted=item.get("lines_deleted", 0),
-                        is_sensitive=plan_result.fallback_triggered,
+                        is_sensitive=(fp in sens),
                     )
                     db.add(cf)
 
@@ -525,7 +571,7 @@ class DecisionEngine:
                 commit_id=commit.id,
                 workflow_name="Autonomous DevOps CI",
                 status="RUNNING",
-                trigger_event="push",
+                trigger_event=trigger_event or "push",
                 is_optimized=plan_result.is_optimized,
                 fallback_triggered=plan_result.fallback_triggered,
                 fallback_reason=plan_result.fallback_reason,

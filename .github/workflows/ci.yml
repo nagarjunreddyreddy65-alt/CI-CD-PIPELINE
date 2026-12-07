@@ -9,6 +9,11 @@ on:
 permissions:
   contents: read
 
+# Serialize same-branch runs without cancelling so cache-backed CI history never suffers lost updates
+concurrency:
+  group: ci-pipeline-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   smoke-and-risk-gate:
     name: Fast Smoke, Security & ML Risk Gate

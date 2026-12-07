@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.core.config import BASE_DIR, settings
 from app.core.logging import logger
 from app.core.security import verify_runner_token
 from app.database.models import ExecutionPlan
@@ -66,7 +67,7 @@ class PlanGenerationRequest(BaseModel):
         json_schema_extra={"example": "Update math ops"},
     )
     changed_files: list[ChangedFileItem] = Field(..., max_length=1000)
-    risk_threshold: float = Field(0.50, ge=0.0, le=1.0)
+    risk_threshold: float = Field(default_factory=lambda: settings.RISK_THRESHOLD, ge=0.0, le=1.0)
 
 
 class PlanGenerationResponse(BaseModel):
@@ -116,7 +117,7 @@ def generate_execution_plan(
                 detail=f"Invalid file path: path traversal is forbidden ('{cf.file_path}')",
             )
 
-    engine = DecisionEngine(root_dir=".")
+    engine = DecisionEngine(root_dir=str(BASE_DIR))
 
     file_entries = [
         {
