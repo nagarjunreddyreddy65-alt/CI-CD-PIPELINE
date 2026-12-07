@@ -393,17 +393,17 @@ function initPipelineFlowInteractivity() {
       details: "Constructs import hierarchy graphs from repo source files. If syntax errors or circular dynamic imports are encountered, AST immediately signals deterministic safety policies."
     },
     ml: {
-      title: "Stage 3: AI Predictive Risk Assessment",
+      title: "Stage 3: AI Predictive Risk & Duration Assessment (925,897 Builds)",
       icon: "cpu",
-      badge: "EVALUATED",
-      desc: "Supervised Random Forest Classifier & Regressor assessing failure probability and execution duration before running tests.",
+      badge: "CERTIFIED v2.0.0",
+      desc: "Calibrated Histogram Gradient Boosting Classifier & L1 Log-Duration Regressor trained chronologically on 925,897 TravisTorrent builds across 948 repositories.",
       stats: [
-        { label: "Classifier Model", val: "Random Forest Classifier (Balanced)" },
-        { label: "Failure Risk Threshold", val: "&tau; = 0.35 / 0.50" },
-        { label: "Confidence Floor", val: "Safety Rule 18 (&rho; = 0.70)" },
-        { label: "Feature Space", val: "10 Pre-Execution Features (R&sup1;&sup0;)" }
+        { label: "Classifier Model", val: "HistGradientBoosting (0.8968 ROC-AUC)" },
+        { label: "PR-AUC / Calibration", val: "0.7662 PR-AUC • 0.61% ECE" },
+        { label: "Duration Regressor", val: "L1 Log-HGB (R² = 0.9209, 281.6s MAE)" },
+        { label: "Feature Space", val: "48 Portable Pre-Build Features" }
       ],
-      details: "Pre-execution features include lines changed, rolling historical failure rate, sensitive change flags, and previous runtime. If epistemic model confidence is below &rho;=0.70, deterministic safety policy forces Full Suite fallback."
+      details: "Evaluated strictly on 128,756 untouched chronological holdout builds (zero tr_log_* leakage). Streak-capped gating saves 34.22% of wall-clock CI compute hours (25,663h) while catching 99.86% of failing builds within ≤1 build."
     },
     safety: {
       title: "Stage 4: Deterministic Safety Policies",

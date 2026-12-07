@@ -19,6 +19,7 @@ from app.api.routes.health import router as health_router
 from app.api.routes.plans import router as plans_router
 from app.api.routes.predictions import router as predictions_router
 from app.api.routes.security import router as security_router
+from app.api.routes.simulator import router as simulator_router
 from app.api.routes.telemetry import router as telemetry_router
 from app.core.config import settings
 from app.core.logging import logger
@@ -75,6 +76,17 @@ async def lifespan(app: FastAPI):
     except (OSError, ValueError, RuntimeError, KeyError, AttributeError) as e:
         logger.warning(f"⚠️ Model preload notice: {e}")
         app.state.model_manager = None
+
+    # Auto-seed initial benchmark runs in local development when database is empty
+    if settings.ENVIRONMENT != "testing":
+        try:
+            from app.database.seed import ensure_seeded_telemetry
+            from app.database.session import SessionLocal
+
+            with SessionLocal() as db_session:
+                ensure_seeded_telemetry(db_session)
+        except Exception as e:
+            logger.warning(f"⚠️ Initial telemetry seed notice: {e}")
 
     yield
 
@@ -164,6 +176,7 @@ app.include_router(analysis_router, prefix=settings.API_V1_PREFIX)
 app.include_router(predictions_router, prefix=settings.API_V1_PREFIX)
 app.include_router(plans_router, prefix=settings.API_V1_PREFIX)
 app.include_router(security_router, prefix=settings.API_V1_PREFIX)
+app.include_router(simulator_router, prefix=settings.API_V1_PREFIX)
 app.include_router(telemetry_router, prefix=settings.API_V1_PREFIX)
 app.include_router(dashboard_router)
 

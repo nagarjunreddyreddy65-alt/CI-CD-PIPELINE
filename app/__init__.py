@@ -1,6 +1,10 @@
-"""
-Autonomous DevOps: An AI-Driven Approach for Intelligent CI/CD Pipeline Optimization
-Root Application Package
-"""
+"""Autonomous DevOps: AI-Driven CI/CD Pipeline Optimization Platform."""
 
-__version__ = "1.0.0"
+import sys
+from pathlib import Path
+
+_SRC_DIR = str(Path(__file__).resolve().parent.parent / "src")
+if _SRC_DIR not in sys.path:
+    sys.path.insert(0, _SRC_DIR)
+
+__version__ = "2.0.0"

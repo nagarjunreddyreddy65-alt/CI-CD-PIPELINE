@@ -399,6 +399,29 @@ def execute_test_command(command_args: list) -> tuple:
     return process.returncode, round(duration, 2), round(peak_memory_mb, 2), round(avg_cpu, 2)
 
 
+def report_execution_start(api_url: str, pipeline_run_id: str | None) -> bool:
+    """Best-effort runner-start event for dashboard pre-execution wait metrics."""
+    if not pipeline_run_id or httpx is None:
+        return False
+
+    runner_token = os.getenv("RUNNER_API_KEY", "autonomous_devops_runner_dev_api_key_2026")
+    try:
+        response = httpx.post(
+            f"{api_url.rstrip('/')}/api/v1/telemetry/start",
+            json={"pipeline_run_id": pipeline_run_id},
+            headers={"X-Runner-Token": runner_token},
+            timeout=5.0,
+        )
+        response.raise_for_status()
+        wait_sec = response.json().get("pre_execution_wait_sec")
+        print(f"⏱️  Runner start recorded. Pre-execution wait: {wait_sec}s")
+        return True
+    except (httpx.HTTPError, OSError, ValueError) as exc:
+        # Metrics collection must never change the already-approved test execution decision.
+        print(f"⚠️  Could not record runner start timestamp: {exc}")
+        return False
+
+
 def main():
     parser = argparse.ArgumentParser(description="Autonomous DevOps CI Runner")
     parser.add_argument(
@@ -592,6 +615,8 @@ def main():
     peak_mem = 0.0
     avg_cpu = 0.0
     try:
+        # Record the runner's actual start time immediately before launching pytest.
+        report_execution_start(args.api_url, plan.get("pipeline_run_id"))
         returncode, duration_sec, peak_mem, avg_cpu = execute_test_command(cmd)
     except (subprocess.SubprocessError, OSError, RuntimeError) as exc:
         print(f"❌ Execution exception during test execution: {exc}")

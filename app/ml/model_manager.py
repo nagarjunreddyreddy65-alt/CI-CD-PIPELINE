@@ -796,7 +796,7 @@ class ModelManager:
         Validates that in-memory models and persisted metadata adhere to the expected
         model version and feature schema (Safety Rule 15).
         """
-        expected_version = "v1.0.0"
+        expected_version = "v2.0.0"
         if self.failure_predictor.model_version != expected_version:
             return (
                 False,
@@ -1012,12 +1012,14 @@ class ModelManager:
         return {
             "failure_predictor": {
                 "is_trained": self.failure_predictor.is_trained,
+                "loaded": bool(self.failure_predictor.is_trained),
                 "version": self.failure_predictor.model_version,
                 "model_file_exists": os.path.exists(fail_path),
                 "artifact_path": fail_path,
             },
             "runtime_predictor": {
                 "is_trained": self.runtime_predictor.is_trained,
+                "loaded": bool(self.runtime_predictor.is_trained),
                 "version": self.runtime_predictor.model_version,
                 "model_file_exists": os.path.exists(time_path),
                 "artifact_path": time_path,

@@ -23,18 +23,27 @@ spec:
                 com.docker.compose.service: db
                 com.docker.compose.network.default: "true"
         spec:
-            restartPolicy: unless-stopped
+            restartPolicy: Always
             containers:
                 - name: autonomous-devops-postgres
                   image: postgres:16-alpine
                   imagePullPolicy: IfNotPresent
                   env:
                     - name: POSTGRES_DB
-                      value: "autonomous_devops_db"
+                      valueFrom:
+                        secretKeyRef:
+                          name: autonomous-devops-secrets
+                          key: postgres-db
                     - name: POSTGRES_PASSWORD
-                      value: "devops_secure_password_2026"
+                      valueFrom:
+                        secretKeyRef:
+                          name: autonomous-devops-secrets
+                          key: postgres-password
                     - name: POSTGRES_USER
-                      value: "devops_user"
+                      valueFrom:
+                        secretKeyRef:
+                          name: autonomous-devops-secrets
+                          key: postgres-user
                   livenessProbe:
                     exec:
                         command:

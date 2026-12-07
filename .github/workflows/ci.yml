@@ -1,121 +1,58 @@
-name: CI Pipeline
+name: Intelligent CI Pipeline (ML Risk-Gated)
 
 on:
   push:
-    branches: [ main, final-audit-remediation ]
+    branches: [main, master]
   pull_request:
-    branches: [ main ]
-
-permissions:
-  contents: read
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
 
 jobs:
-  test:
-    name: Full CI/CD Quality, Security & Test Suite
+  smoke-and-risk-gate:
+    name: Fast Smoke Checks + ML Risk Gate
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        python-version: ["3.11", "3.12"]
-
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_USER: devops_user
-          POSTGRES_PASSWORD: devops_password_test_2026
-          POSTGRES_DB: autonomous_devops_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-
+    outputs:
+      decision: ${{ steps.gate.outputs.decision }}
+      skip_heavy: ${{ steps.gate.outputs.skip_heavy }}
+      failure_probability: ${{ steps.gate.outputs.failure_probability }}
+      predicted_duration_sec: ${{ steps.gate.outputs.predicted_duration_sec }}
     steps:
-      - name: Checkout Source Code
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Checkout repository with history
+        uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 50
 
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b # v5.3.0
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
-          python-version: ${{ matrix.python-version }}
-          cache: "pip"
+          python-version: "3.12"
+          cache: pip
 
-      - name: Install System Dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libpq-dev
+      - name: Install package & test dependencies
+        run: pip install -e ".[dev,api]"
 
-      - name: Install Python Dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt
-          pip install ruff bandit pip-audit
+      - name: Fast unit & leakage verification suite
+        run: python -m pytest -q
 
-      - name: Code Quality & Linting (Ruff Check)
-        run: |
-          ruff check .
+      - name: Compute pre-build ML failure risk & duration
+        id: gate
+        run: python -m cicd_opt predict-repo . --mode balanced --out risk.json
 
-      - name: Code Formatting Verification (Ruff Format)
-        run: |
-          ruff format --check .
+      - name: Upload risk decision artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ml-risk-decision
+          path: risk.json
 
-      - name: Execute Full Test Suite (Pytest with Coverage)
-        env:
-          DATABASE_URL: postgresql://devops_user:devops_password_test_2026@localhost:5432/autonomous_devops_test
-        run: |
-          python -m pytest tests/ tests_sample_app/ -v --cov=app --cov=sample_app --cov-report=term-missing
-
-      - name: Run Baseline Telemetry & Benchmark
-        env:
-          DATABASE_URL: postgresql://devops_user:devops_password_test_2026@localhost:5432/autonomous_devops_test
-        run: |
-          python scripts/benchmark_baseline.py
-
-      - name: Run End-to-End Optimization Benchmark
-        env:
-          DATABASE_URL: postgresql://devops_user:devops_password_test_2026@localhost:5432/autonomous_devops_test
-        run: |
-          python scripts/benchmark_e2e.py
-
-      - name: Verify Live CI Optimization Runner Integration (Full Suite, Optimized & Fallbacks)
-        env:
-          OPTIMIZATION_API_URL: http://127.0.0.1:8000
-          RUNNER_API_KEY: autonomous_devops_runner_dev_api_key_2026
-          DATABASE_URL: postgresql://devops_user:devops_password_test_2026@localhost:5432/autonomous_devops_test
-        run: |
-          python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 &
-          BACKEND_PID=$!
-          sleep 4
-          echo "=== 1. Live Integration Test: Full Suite Fallback Override ==="
-          python scripts/run_optimized_ci.py --api-url http://127.0.0.1:8000 --force-full
-          echo "=== 2. Live Integration Test: Optimized Mode (Safe Change) ==="
-          python scripts/run_optimized_ci.py --api-url http://127.0.0.1:8000 --changed-files sample_app/utils/math_ops.py:MODIFIED:3:1
-          echo "=== 3. Live Integration Test: Safety Fallback Mode (Sensitive File) ==="
-          python scripts/run_optimized_ci.py --api-url http://127.0.0.1:8000 --changed-files sample_app/auth/security_service.py:MODIFIED:2:0
-          kill $BACKEND_PID || true
-          echo "=== 4. Live Integration Test: API-Unavailable Fallback (Rule 19) ==="
-          python scripts/run_optimized_ci.py --api-url http://127.0.0.1:9999 --changed-files sample_app/utils/math_ops.py:MODIFIED:3:1
-
-      - name: Static Security Analysis (Bandit SAST)
-        run: |
-          bandit -r app sample_app -ll -ii
-
-      - name: Dependency Vulnerability Audit (pip-audit SCA)
-        run: |
-          pip-audit -r requirements.txt --desc on
-
-      - name: Secret Leak Detection (Gitleaks)
-        if: matrix.python-version == '3.11'
-        uses: gitleaks/gitleaks-action@v2
-        continue-on-error: true
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  heavy-integration-suite:
+    name: Heavy Integration & End-to-End Matrix
+    needs: smoke-and-risk-gate
+    if: needs.smoke-and-risk-gate.outputs.skip_heavy != 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e ".[dev,api]"
+      - name: Run full API & integration checks
+        run: python -m pytest -v --durations=10

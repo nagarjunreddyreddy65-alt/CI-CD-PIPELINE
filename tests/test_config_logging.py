@@ -14,7 +14,7 @@ def test_settings_defaults():
     assert "Autonomous DevOps" in settings.PROJECT_NAME
     assert settings.STRICT_FALLBACK_MODE is True
     assert settings.MIN_TRAINING_RUNS == 15
-    assert settings.RISK_THRESHOLD == 0.35
+    assert settings.RISK_THRESHOLD == 0.3655
     assert settings.USE_SQLITE_FALLBACK is True
 
 

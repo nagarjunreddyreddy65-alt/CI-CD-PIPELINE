@@ -6,7 +6,7 @@ Provides seamless fallback between PostgreSQL (production) and SQLite (testing/l
 from collections.abc import Generator
 from typing import Any
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, declarative_base, sessionmaker
 
@@ -76,8 +76,37 @@ SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 
 def init_db():
-    """Initializes schema tables if they do not exist."""
+    """Initializes tables and applies small idempotent compatibility migrations."""
     Base.metadata.create_all(bind=engine)
+
+    # create_all() does not add columns to an existing table. Keep this additive
+    # migration safe for both existing SQLite development DBs and PostgreSQL.
+    columns = {column["name"] for column in inspect(engine).get_columns("pipeline_runs")}
+    dialect = engine.dialect.name
+    if "started_at" not in columns:
+        timestamp_type = "TIMESTAMP WITH TIME ZONE" if dialect == "postgresql" else "DATETIME"
+        with engine.begin() as connection:
+            connection.execute(text(f"ALTER TABLE pipeline_runs ADD COLUMN started_at {timestamp_type}"))
+    if "is_seeded" not in columns:
+        boolean_default = "FALSE" if dialect == "postgresql" else "0"
+        with engine.begin() as connection:
+            connection.execute(
+                text(
+                    f"ALTER TABLE pipeline_runs ADD COLUMN is_seeded BOOLEAN NOT NULL DEFAULT {boolean_default}"
+                )
+            )
+
+    # Identify historical rows inserted by the known bootstrap seeder.
+    true_literal = "TRUE" if dialect == "postgresql" else "1"
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                f"UPDATE pipeline_runs SET is_seeded = {true_literal} "
+                "WHERE workflow_name = 'Autonomous CI Pipeline' "
+                "AND repository_id IN (SELECT id FROM repositories "
+                "WHERE name = 'AutonomousDevOps/CI-CD-OPTIMIZATION')"
+            )
+        )
 
 
 def get_db_info(session: Session | None = None) -> dict[str, Any]:

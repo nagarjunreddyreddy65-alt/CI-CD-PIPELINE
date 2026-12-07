@@ -118,7 +118,11 @@ class PipelineRun(Base):
     fallback_reason = Column(String(255), nullable=True)
     total_duration_sec = Column(Float, default=0.0, nullable=False)
     created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False, index=True)
+    # Set by the runner immediately before test execution; used to measure pre-execution wait.
+    started_at = Column(DateTime(timezone=True), nullable=True)
     completed_at = Column(DateTime(timezone=True), nullable=True)
+    # Bootstrap scenarios are retained for demonstrations but excluded from live KPIs.
+    is_seeded = Column(Boolean, default=False, nullable=False)
 
     repository = relationship("Repository", back_populates="pipeline_runs")
     commit = relationship("Commit", back_populates="pipeline_runs")

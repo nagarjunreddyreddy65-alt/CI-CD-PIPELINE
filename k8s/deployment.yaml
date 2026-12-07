@@ -5,6 +5,7 @@ metadata:
   labels:
     app: autonomous-devops
     component: backend
+    version: v2.0.0
 spec:
   replicas: 2
   selector:
@@ -16,10 +17,11 @@ spec:
       labels:
         app: autonomous-devops
         component: backend
+        version: v2.0.0
     spec:
       containers:
         - name: backend
-          image: autonomous-devops-backend:latest
+          image: autonomous-devops-backend:2.0.0
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8000
@@ -43,6 +45,11 @@ spec:
                 secretKeyRef:
                   name: autonomous-devops-secrets
                   key: runner-api-key
+            - name: GITHUB_WEBHOOK_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: autonomous-devops-secrets
+                  key: github-webhook-secret
           resources:
             requests:
               cpu: "250m"

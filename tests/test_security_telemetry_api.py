@@ -294,3 +294,40 @@ def test_api_correlate_failures():
     data = res.json()
     assert data["correlated_groups_count"] == 1
     assert data["groups"][0]["is_systemic"] is True
+
+
+def test_api_record_runner_start_timestamp_and_wait_is_idempotent():
+    db = TestingSessionLocal()
+    unique_run_id = f"runner-start-{uuid.uuid4().hex[:8]}"
+    run = PipelineRun(
+        id=unique_run_id,
+        repository_id="isolated-repo-id",
+        workflow_name="Runner Start Test CI",
+        status="RUNNING",
+    )
+    db.add(run)
+    db.commit()
+    db.close()
+
+    first = client.post(
+        "/api/v1/telemetry/start",
+        json={"pipeline_run_id": unique_run_id},
+    )
+    assert first.status_code == 200
+    first_data = first.json()
+    assert first_data["success"] is True
+    assert first_data["started_at"] is not None
+    assert first_data["pre_execution_wait_sec"] >= 0
+
+    second = client.post(
+        "/api/v1/telemetry/start",
+        json={"pipeline_run_id": unique_run_id},
+    )
+    assert second.status_code == 200
+    assert second.json()["started_at"] == first_data["started_at"]
+
+    db = TestingSessionLocal()
+    saved = db.query(PipelineRun).filter(PipelineRun.id == unique_run_id).first()
+    assert saved is not None
+    assert saved.started_at is not None
+    db.close()

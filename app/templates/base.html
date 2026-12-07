@@ -63,6 +63,14 @@
 
         <div class="nav-section-title">Intelligent Optimization</div>
 
+        <a href="/dashboard/simulator" class="nav-link {% if active_page == 'simulator' %}active{% endif %}" data-tooltip="Live Simulator">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="5 3 19 12 5 21 5 3"></polygon>
+          </svg>
+          <span class="nav-text">Live Simulator</span>
+          <span class="nav-badge" style="background: rgba(16, 185, 129, 0.18); color: #34d399;">Interactive</span>
+        </a>
+
         <a href="/dashboard/ai-insights" class="nav-link {% if active_page == 'ai_insights' %}active{% endif %}" data-tooltip="AI Insights">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 2a10 10 0 1 0 10 10H12V2z"></path>
@@ -166,14 +174,14 @@
           </div>
 
           {% if is_demo_data %}
-            <div class="status-pill demo" title="Running in simulated demonstration mode. Real PostgreSQL schema available.">
+            <div class="status-pill demo" title="Bootstrap sample scenarios are present and excluded from live KPI calculations.">
               <span class="pulse-dot"></span>
-              <span>Simulation Demo Mode</span>
+              <span>Sample Data Present</span>
             </div>
           {% else %}
-            <div class="status-pill" title="Connected to primary database.">
+            <div class="status-pill" title="Application database is connected. Live KPI values are derived from recorded runner executions.">
               <span class="pulse-dot"></span>
-              <span>Production Telemetry Active</span>
+              <span>Database Connected</span>
             </div>
           {% endif %}
 
@@ -211,8 +219,8 @@
                     <line x1="12" y1="8" x2="12.01" y2="8"></line>
                   </svg>
                   <div>
-                    <strong style="color: var(--text-primary); display: block;">Machine Learning Verification</strong>
-                    <span>Holdout models evaluated. Classification &tau;=0.35, Confidence &rho;=0.70.</span>
+                    <strong style="color: var(--text-primary); display: block;">Certified 925k-Build ML Active</strong>
+                    <span>HGB v2.0.0: 0.8968 ROC-AUC, 0.61% ECE, R²=0.9209, 34.2% CI hours saved.</span>
                   </div>
                 </div>
                 <div class="notification-item">

@@ -5,6 +5,30 @@
 {% block page_description %}Real-time telemetry, AST test selection metrics, and deterministic safety enforcement telemetry{% endblock %}
 
 {% block content %}
+{% set failure_bench = benchmark_meta.get("failure_metrics", {}) %}
+{% set runtime_bench = benchmark_meta.get("runtime_metrics", {}) %}
+{% set replay_bench = benchmark_meta.get("replay_summary", {}).get("streak_capped_online", {}) %}
+<!-- Offline ML holdout results are intentionally separated from live database KPIs. -->
+<div class="academic-banner" style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px;">
+  <div style="display: flex; align-items: flex-start; gap: 12px; flex: 1; min-width: 280px;">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink: 0; margin-top: 2px;">
+      <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+    </svg>
+    <div class="academic-banner-content">
+      <strong>Offline v2.0.0 ML Holdout Benchmark ({{ "{:,}".format(benchmark_meta.get("sample_count", 0)) }} builds &bull; {{ benchmark_meta.get("repositories_count", 0) }} repositories):</strong>
+      Portable ROC-AUC <strong>{{ "%.4f"|format(failure_bench.get("roc_auc", 0)) }}</strong> &bull;
+      PR-AUC <strong>{{ "%.4f"|format(failure_bench.get("pr_auc", 0)) }}</strong> &bull;
+      Precision <strong>{{ "%.2f%%"|format(failure_bench.get("precision", 0) * 100) }}</strong> / Recall <strong>{{ "%.2f%%"|format(failure_bench.get("recall", 0) * 100) }}</strong> at &tau;={{ benchmark_meta.get("risk_threshold", 0.3655) }} &bull;
+      Runtime R&sup2; <strong>{{ "%.4f"|format(runtime_bench.get("r2_score", 0)) }}</strong> &bull;
+      Replay wall-clock savings <strong>{{ "%.2f%%"|format(replay_bench.get("ci_time_saved_pct", 0)) }}</strong>.
+      <span style="display:block; margin-top:4px; font-size:0.78rem;">Offline chronological holdout evaluation; these are not live local-run totals or measured savings from this machine.</span>
+    </div>
+  </div>
+  <a href="/dashboard/simulator" class="btn-header primary" style="white-space: nowrap;">
+    &#9654; Launch Interactive Commit Simulator
+  </a>
+</div>
+
 <!-- Top Executive KPI Grid with Mini Sparklines -->
 <div class="kpi-grid">
   <!-- Total Pipeline Runs -->
@@ -29,6 +53,9 @@
       {% if kpis.running_runs > 0 %}
         <span class="badge badge-info" style="font-size: 0.72rem;">{{ kpis.running_runs }} running</span>
       {% endif %}
+      {% if kpis.seeded_runs_count > 0 %}
+        <span class="badge badge-neutral" style="font-size: 0.72rem;">{{ kpis.seeded_runs_count }} sample scenarios excluded</span>
+      {% endif %}
     </div>
   </div>
 
@@ -43,9 +70,9 @@
       <canvas class="kpi-sparkline" data-sparkline="success" width="90" height="34"></canvas>
     </div>
     <div class="kpi-trend">
-      <span>{{ kpis.optimized_runs }} planned opt</span> &bull; 
-      <span>{{ kpis.fallback_runs }} fallback</span> &bull;
-      <span>{{ kpis.unplanned_runs }} direct</span>
+      <span>{{ kpis.optimized_runs }} optimized / {{ kpis.eligible_runs_count }} planned decisions</span> &bull;
+      <span>{{ kpis.fallback_runs }} full-suite fallback ({{ kpis.fallback_rate }}%)</span> &bull;
+      <span>{{ kpis.unplanned_runs }} unplanned</span>
     </div>
   </div>
 
@@ -56,27 +83,79 @@
       <span class="badge badge-purple">Completed Runs</span>
     </div>
     <div class="kpi-value-row">
-      <div class="kpi-value">{{ kpis.avg_duration_sec }}s</div>
+      <div class="kpi-value">{% if kpis.avg_duration_sec is not none %}{{ "%.2f"|format(kpis.avg_duration_sec) }}s{% else %}—{% endif %}</div>
       <canvas class="kpi-sparkline" data-sparkline="purple" width="90" height="34"></canvas>
     </div>
     <div class="kpi-trend">
-      <span>Mean of {{ kpis.completed_runs_count }} completed runs (dur > 0s)</span>
+      <span>Mean of {{ kpis.completed_runs_count }} completed live runs with measured duration</span>
+    </div>
+  </div>
+
+  <!-- Average Pre-execution Wait -->
+  <div class="kpi-card warning">
+    <div class="kpi-header">
+      <span class="kpi-title">Avg Wait Time</span>
+      <span class="badge badge-warning">Runner Timestamp</span>
+    </div>
+    <div class="kpi-value-row">
+      <div class="kpi-value">{% if kpis.avg_queue_wait_sec is not none %}{{ "%.2f"|format(kpis.avg_queue_wait_sec) }}s{% else %}—{% endif %}</div>
+      <canvas class="kpi-sparkline" data-sparkline="purple" width="90" height="34"></canvas>
+    </div>
+    <div class="kpi-trend">
+      <span>Run creation → runner start; {{ kpis.queue_wait_samples_count }} measured samples</span>
     </div>
   </div>
 
   <!-- Estimated Time Saved -->
   <div class="kpi-card success">
     <div class="kpi-header">
-      <span class="kpi-title">Estimated Time Saved</span>
-      <span class="badge badge-success">Model Estimate</span>
+      <span class="kpi-title">Modeled Time Saved</span>
+      <span class="badge badge-neutral">Estimate Only</span>
     </div>
     <div class="kpi-value-row">
-      <div class="kpi-value">{{ kpis.time_saved_sec }}s</div>
+      <div class="kpi-value">{{ "%.1f"|format(kpis.time_saved_sec) }}s</div>
       <canvas class="kpi-sparkline" data-sparkline="cyan" width="90" height="34"></canvas>
     </div>
     <div class="kpi-trend">
-      <span>Estimated (20.0s standard suite baseline) &times; reduction %, N={{ kpis.optimized_runs }} plans</span>
+      <span>{{ kpis.time_saved_basis }}; {{ kpis.optimized_runs }} live optimized plans</span>
     </div>
+  </div>
+</div>
+
+<!-- Detailed offline model evaluation, kept separate from live runner telemetry -->
+<div class="card">
+  <div class="card-header">
+    <div>
+      <div class="card-title">v2.0.0 ML & Optimization Evaluation</div>
+      <div class="card-subtitle">Untouched chronological holdout results from the TravisTorrent benchmark; not current local pipeline-run performance</div>
+    </div>
+    <span class="badge badge-info">Offline Holdout</span>
+  </div>
+  <div class="kpi-grid">
+    <div class="kpi-card info">
+      <div class="kpi-title">Failure Classifier · Portable 48 Features</div>
+      <div class="kpi-value" style="font-size:1.45rem;">{{ "%.4f"|format(failure_bench.get("roc_auc", 0)) }} ROC-AUC</div>
+      <div class="kpi-trend">PR-AUC {{ "%.4f"|format(failure_bench.get("pr_auc", 0)) }} &bull; ECE {{ "%.2f%%"|format(failure_bench.get("ece", 0) * 100) }}</div>
+      <div class="kpi-trend">At &tau;={{ "%.4f"|format(benchmark_meta.get("risk_threshold", 0.3655)) }}: Precision {{ "%.2f%%"|format(failure_bench.get("precision", 0) * 100) }}, Recall {{ "%.2f%%"|format(failure_bench.get("recall", 0) * 100) }}, F1 {{ "%.4f"|format(failure_bench.get("f1_score", 0)) }}</div>
+      <div class="kpi-trend">Holdout N={{ failure_bench.get("test_samples", 0) }}</div>
+    </div>
+    <div class="kpi-card info">
+      <div class="kpi-title">Runtime Regressor · Portable</div>
+      <div class="kpi-value" style="font-size:1.45rem;">R&sup2; {{ "%.4f"|format(runtime_bench.get("r2_score", 0)) }}</div>
+      <div class="kpi-trend">MAE {{ "%.2f"|format(runtime_bench.get("mae", 0)) }} sec &bull; RMSE {{ "%.2f"|format(runtime_bench.get("rmse", 0)) }} sec</div>
+      <div class="kpi-trend">{{ "%.2f"|format(runtime_bench.get("within_25pct", 0)) }}% predictions within &plusmn;25%</div>
+      <div class="kpi-trend">Holdout N={{ runtime_bench.get("test_samples", 0) }}</div>
+    </div>
+    <div class="kpi-card success">
+      <div class="kpi-title">Streak-capped CI Replay · Portable</div>
+      <div class="kpi-value" style="font-size:1.45rem;">{{ "%.2f"|format(replay_bench.get("ci_time_saved_pct", 0)) }}% saved</div>
+      <div class="kpi-trend">{{ "{:,.0f}".format(replay_bench.get("ci_hours_saved", 0)) }} CI hours saved in replay</div>
+      <div class="kpi-trend">{{ "%.2f"|format(replay_bench.get("caught_immediately_or_within_1_build_pct", 0)) }}% failures caught immediately or within 1 build</div>
+      <div class="kpi-trend">Replay N={{ replay_bench.get("n_builds", 0) }} builds</div>
+    </div>
+  </div>
+  <div class="kpi-trend" style="margin-top:8px;">
+    Dataset: {{ "{:,}".format(benchmark_meta.get("sample_count", 0)) }} unique builds from {{ benchmark_meta.get("repositories_count", 0) }} repositories; 3,881,992 source job rows. Benchmark metrics must not be added to live local run counts.
   </div>
 </div>
 
@@ -135,7 +214,7 @@
         </svg>
       </div>
       <div class="stage-label">3. AI Prediction</div>
-      <div class="stage-sub">RF &tau;=0.35 &bull; &rho;=0.70</div>
+      <div class="stage-sub">HGB v2.0 &bull; 0.897 AUC</div>
     </div>
 
     <div class="pipeline-connector active"></div>
@@ -261,6 +340,7 @@
           <th>Commit Hash</th>
           <th>Run Status</th>
           <th>Duration</th>
+          <th>Pre-execution Wait</th>
           <th>Execution Decision</th>
           <th>Tests Executed</th>
           <th>Decision / Attribution Reason</th>
@@ -300,6 +380,13 @@
           </td>
           <td>
             <span style="font-weight: 600; font-variant-numeric: tabular-nums;">{{ run.duration_sec }}s</span>
+          </td>
+          <td>
+            {% if run.wait_sec is not none %}
+              <span style="font-weight: 600;">{{ "%.2f"|format(run.wait_sec) }}s</span>
+            {% else %}
+              <span style="color: var(--text-muted);">Not recorded</span>
+            {% endif %}
           </td>
           <td>
             {% if run.decision == 'OPTIMIZED' %}
@@ -343,7 +430,7 @@
         </tr>
         {% else %}
         <tr class="empty-state-row">
-          <td colspan="9" class="empty-state">
+          <td colspan="10" class="empty-state">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
               <circle cx="12" cy="12" r="10"></circle>
               <line x1="12" y1="8" x2="12" y2="12"></line>
@@ -373,7 +460,7 @@
 
     // Initialize separated Status (col 2) and Decision (col 4) table filters
     initStatusFilter("recentRunsStatusFilter", "recentRunsTable", 2);
-    initStatusFilter("recentRunsDecisionFilter", "recentRunsTable", 4);
+    initStatusFilter("recentRunsDecisionFilter", "recentRunsTable", 5);
   });
 </script>
 {% endblock %}

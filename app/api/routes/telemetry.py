@@ -40,6 +40,10 @@ class TelemetryRecordRequest(BaseModel):
     status: PipelineLifecycleStatus | None = Field(None, json_schema_extra={"example": "SUCCESS"})
 
 
+class PipelineStartRequest(BaseModel):
+    pipeline_run_id: str = Field(..., json_schema_extra={"example": "run-uuid-12345"})
+
+
 class AnomalyDetectionRequest(BaseModel):
     current_run: dict[str, float] = Field(
         ...,
@@ -74,6 +78,48 @@ class FailureEventItem(BaseModel):
 class CorrelationRequest(BaseModel):
     events: list[FailureEventItem]
     time_window_seconds: int = Field(3600, ge=60, le=86400)
+
+
+@router.post("/start", status_code=status.HTTP_200_OK)
+def record_execution_start(
+    req: PipelineStartRequest,
+    db: Session = Depends(get_db),
+    _authorized: bool = Depends(verify_runner_token),
+):
+    """Record the runner's actual execution-start timestamp (idempotent)."""
+    run = db.query(PipelineRun).filter(PipelineRun.id == req.pipeline_run_id).first()
+    if run is None:
+        raise HTTPException(status_code=404, detail=f"Pipeline run '{req.pipeline_run_id}' not found.")
+
+    terminal_states = {"SUCCESS", "FAILED", "ABORTED", "CANCELLED"}
+    if run.status in terminal_states:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Cannot start terminal pipeline run '{run.id}' (status='{run.status}').",
+        )
+
+    if run.started_at is None:
+        run.started_at = datetime.now(UTC)
+        run.status = "RUNNING"
+        db.commit()
+        db.refresh(run)
+
+    created_at = run.created_at
+    started_at = run.started_at
+    if created_at and started_at:
+        created_utc = created_at if created_at.tzinfo else created_at.replace(tzinfo=UTC)
+        started_utc = started_at if started_at.tzinfo else started_at.replace(tzinfo=UTC)
+        wait_sec = max(0.0, round((started_utc - created_utc).total_seconds(), 2))
+    else:
+        wait_sec = None
+
+    return {
+        "success": True,
+        "pipeline_run_id": run.id,
+        "started_at": started_at.isoformat() if started_at else None,
+        "pre_execution_wait_sec": wait_sec,
+        "message": "Runner start timestamp recorded.",
+    }
 
 
 @router.post("/record", status_code=status.HTTP_201_CREATED)
@@ -127,16 +173,19 @@ def record_telemetry(
                     run.completed_at = datetime.now(UTC)
         if req.total_duration_sec is not None:
             run.total_duration_sec = req.total_duration_sec
-        elif run.created_at and run.total_duration_sec == 0.0 and run.completed_at:
-            created_tz = (
-                run.created_at if run.created_at.tzinfo else run.created_at.replace(tzinfo=UTC)
+        elif (run.started_at or run.created_at) and run.total_duration_sec == 0.0 and run.completed_at:
+            execution_start = run.started_at or run.created_at
+            start_tz = (
+                execution_start
+                if execution_start.tzinfo
+                else execution_start.replace(tzinfo=UTC)
             )
             completed_tz = (
                 run.completed_at
                 if run.completed_at.tzinfo
                 else run.completed_at.replace(tzinfo=UTC)
             )
-            run.total_duration_sec = max(0.0, round((completed_tz - created_tz).total_seconds(), 2))
+            run.total_duration_sec = max(0.0, round((completed_tz - start_tz).total_seconds(), 2))
 
     # 2. Upsert telemetry record
     existing = db.query(Telemetry).filter(Telemetry.pipeline_run_id == req.pipeline_run_id).first()

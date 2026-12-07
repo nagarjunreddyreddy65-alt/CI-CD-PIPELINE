@@ -46,24 +46,26 @@ def compute_dashboard_aggregations(
     runs: list[PipelineRun], plans: list[ExecutionPlan] | None = None
 ) -> dict[str, any]:
     """
-    Single shared status and execution aggregation function across dashboard views and metrics APIs.
-    Reconciles all lifecycle statuses (SUCCESS, FAILED, ABORTED, CANCELLED, RUNNING, PENDING)
-    and execution decisions (OPTIMIZED, FULL_SUITE, UNPLANNED).
+    Aggregate real runner activity separately from bootstrap/demo scenarios.
+    Optimization rate is based only on runs with an explicit OPTIMIZED/FULL_SUITE plan.
+    Queue wait is measured from plan/run creation to the runner's recorded started_at.
     """
-    total_runs = len(runs)
-    successful_runs = sum(1 for r in runs if r.status == "SUCCESS")
-    failed_runs = sum(1 for r in runs if r.status == "FAILED")
-    aborted_runs = sum(1 for r in runs if r.status == "ABORTED")
-    cancelled_runs = sum(1 for r in runs if r.status == "CANCELLED")
-    running_runs = sum(1 for r in runs if r.status == "RUNNING")
-    pending_runs = sum(1 for r in runs if r.status == "PENDING")
+    seeded_runs = [run for run in runs if bool(getattr(run, "is_seeded", False))]
+    live_runs = [run for run in runs if not bool(getattr(run, "is_seeded", False))]
+
+    total_runs = len(live_runs)
+    successful_runs = sum(1 for run in live_runs if run.status == "SUCCESS")
+    failed_runs = sum(1 for run in live_runs if run.status == "FAILED")
+    aborted_runs = sum(1 for run in live_runs if run.status == "ABORTED")
+    cancelled_runs = sum(1 for run in live_runs if run.status == "CANCELLED")
+    running_runs = sum(1 for run in live_runs if run.status == "RUNNING")
+    pending_runs = sum(1 for run in live_runs if run.status == "PENDING")
 
     planned_optimized_runs = 0
     fallback_runs = 0
     unplanned_runs = 0
-
-    for r in runs:
-        decision, _, _, _, _, _ = determine_execution_attribution(r)
+    for run in live_runs:
+        decision, _, _, _, _, _ = determine_execution_attribution(run)
         if decision == "OPTIMIZED":
             planned_optimized_runs += 1
         elif decision == "FULL_SUITE":
@@ -71,28 +73,55 @@ def compute_dashboard_aggregations(
         else:
             unplanned_runs += 1
 
-    # Completed runs: strictly completed runs (SUCCESS or FAILED) with positive duration
-    # Excludes RUNNING (duration 0), ABORTED, and CANCELLED runs
+    eligible_runs = planned_optimized_runs + fallback_runs
     completed_runs = [
-        r for r in runs if r.status in ("SUCCESS", "FAILED") and r.total_duration_sec > 0
+        run
+        for run in live_runs
+        if run.status in ("SUCCESS", "FAILED") and float(run.total_duration_sec or 0.0) > 0.0
     ]
     avg_duration = (
-        round(sum(r.total_duration_sec for r in completed_runs) / max(1, len(completed_runs)), 2)
+        round(sum(float(run.total_duration_sec) for run in completed_runs) / len(completed_runs), 2)
         if completed_runs
-        else 0.0
+        else None
     )
 
-    # Estimated time saved across eligible OPTIMIZED plans
+    queue_wait_samples = []
+    for run in live_runs:
+        if run.created_at and run.started_at:
+            created_at = run.created_at
+            started_at = run.started_at
+            created_utc = created_at if created_at.tzinfo else created_at.replace(tzinfo=UTC)
+            started_utc = started_at if started_at.tzinfo else started_at.replace(tzinfo=UTC)
+            wait_seconds = (started_utc - created_utc).total_seconds()
+            if wait_seconds >= 0:
+                queue_wait_samples.append(wait_seconds)
+
+    avg_queue_wait = (
+        round(sum(queue_wait_samples) / len(queue_wait_samples), 2)
+        if queue_wait_samples
+        else None
+    )
+
     if plans is None:
         plans = []
-    opt_plans = [p for p in plans if p.decision == "OPTIMIZED" and p.tests_reduction_pct > 0]
+    live_plans = [
+        plan for plan in plans
+        if plan.pipeline_run is not None and not bool(getattr(plan.pipeline_run, "is_seeded", False))
+    ]
+    optimized_plans = [
+        plan for plan in live_plans
+        if plan.decision == "OPTIMIZED" and plan.tests_reduction_pct > 0
+    ]
     estimated_time_saved_total = round(
-        sum(20.0 * (p.tests_reduction_pct / 100.0) for p in opt_plans),
+        sum(20.0 * (plan.tests_reduction_pct / 100.0) for plan in optimized_plans),
         1,
     )
 
     return {
         "total_runs": total_runs,
+        "all_runs_total": len(runs),
+        "live_runs_count": total_runs,
+        "seeded_runs_count": len(seeded_runs),
         "successful_runs": successful_runs,
         "failed_runs": failed_runs,
         "aborted_runs": aborted_runs,
@@ -101,13 +130,18 @@ def compute_dashboard_aggregations(
         "pending_runs": pending_runs,
         "completed_runs_count": len(completed_runs),
         "avg_duration_sec": avg_duration,
+        "avg_queue_wait_sec": avg_queue_wait,
+        "queue_wait_samples_count": len(queue_wait_samples),
         "estimated_time_saved_sec": estimated_time_saved_total,
         "planned_optimized_runs": planned_optimized_runs,
         "optimized_runs": planned_optimized_runs,
         "fallback_runs": fallback_runs,
         "unplanned_runs": unplanned_runs,
-        "optimization_rate_pct": round((planned_optimized_runs / max(1, total_runs)) * 100.0, 1),
-        "fallback_rate_pct": round((fallback_runs / max(1, total_runs)) * 100.0, 1),
+        "eligible_runs_count": eligible_runs,
+        "optimization_rate_pct": round((planned_optimized_runs / eligible_runs) * 100.0, 1)
+        if eligible_runs else 0.0,
+        "fallback_rate_pct": round((fallback_runs / eligible_runs) * 100.0, 1)
+        if eligible_runs else 0.0,
     }
 
 
@@ -172,6 +206,7 @@ def get_model_manager(request: Request | None = None) -> ModelManager:
     """
     if (
         request
+        and "app" in request.scope
         and hasattr(request.app.state, "model_manager")
         and request.app.state.model_manager is not None
     ):
@@ -197,11 +232,12 @@ def root_dashboard(request: Request, db: Session = Depends(get_db)):
 def get_overview_page(request: Request, db: Session = Depends(get_db)):
     """Page A: Executive Pipeline Overview."""
     runs = db.query(PipelineRun).order_by(PipelineRun.created_at.desc()).all()
+    live_runs = [run for run in runs if not bool(getattr(run, "is_seeded", False))]
     plans = db.query(ExecutionPlan).all()
     kpi_data = compute_dashboard_aggregations(runs, plans)
 
     recent_runs = []
-    for r in runs[:10]:
+    for r in live_runs[:10]:
         decision, is_opt, is_fb, sel_count, tot_count, dec_reason = determine_execution_attribution(
             r
         )
@@ -214,6 +250,20 @@ def get_overview_page(request: Request, db: Session = Depends(get_db)):
                 "commit_hash": commit_hash,
                 "status": r.status,
                 "duration_sec": r.total_duration_sec,
+                "wait_sec": (
+                    max(
+                        0.0,
+                        round(
+                            (
+                                (r.started_at if r.started_at.tzinfo else r.started_at.replace(tzinfo=UTC))
+                                - (r.created_at if r.created_at.tzinfo else r.created_at.replace(tzinfo=UTC))
+                            ).total_seconds(),
+                            2,
+                        ),
+                    )
+                    if r.started_at and r.created_at
+                    else None
+                ),
                 "decision": decision,
                 "is_optimized": is_opt,
                 "fallback_triggered": is_fb,
@@ -224,24 +274,16 @@ def get_overview_page(request: Request, db: Session = Depends(get_db)):
             }
         )
 
-    # Measured empirical time saved: actual differences from completed runs with telemetry duration > 0
-    completed_runs = [
-        r for r in runs if r.status in ("SUCCESS", "FAILED") and r.total_duration_sec > 0
-    ]
-    measured_time_saved_total = round(
-        sum(
-            max(0.0, 20.0 - r.total_duration_sec)
-            for r in completed_runs
-            if r.status == "SUCCESS"
-            and r.execution_plan
-            and r.execution_plan.decision == "OPTIMIZED"
-        ),
-        1,
-    )
+    # Benchmark metrics below are offline chronological holdout results, not live run telemetry.
+    chart_runs = [
+        run for run in live_runs
+        if run.status in ("SUCCESS", "FAILED") and float(run.total_duration_sec or 0.0) > 0.0
+    ][:10]
+    chart_labels = [f"Run {i + 1}" for i in range(len(chart_runs))]
+    chart_durations = [run.total_duration_sec for run in reversed(chart_runs)]
 
-    # Chart data
-    chart_labels = [f"Run {i + 1}" for i in range(min(10, kpi_data["total_runs"]))]
-    chart_durations = [r.total_duration_sec for r in reversed(runs[:10])]
+    mm = get_model_manager(request)
+    bench_meta = mm.get_models_status().get("provenance_metadata", {})
 
     return templates.TemplateResponse(
         request=request,
@@ -249,12 +291,12 @@ def get_overview_page(request: Request, db: Session = Depends(get_db)):
         context={
             "request": request,
             "active_page": "overview",
-            "is_demo_data": False,
+            "is_demo_data": kpi_data["seeded_runs_count"] > 0,
+            "benchmark_meta": bench_meta,
             "kpis": {
                 **kpi_data,
                 "time_saved_sec": kpi_data["estimated_time_saved_sec"],
-                "measured_time_saved_sec": measured_time_saved_total,
-                "time_saved_basis": "Modeled from standard 20.0s full-suite baseline",
+                "time_saved_basis": "Model estimate using a 20.0s full-suite baseline; not measured runner savings",
                 "optimization_rate": kpi_data["optimization_rate_pct"],
                 "fallback_rate": kpi_data["fallback_rate_pct"],
             },
@@ -289,6 +331,7 @@ def get_history_page(request: Request, db: Session = Depends(get_db)):
                 "commit_message": commit.message if commit else "Commit update",
                 "status": r.status,
                 "duration_sec": r.total_duration_sec,
+                "is_seeded": bool(getattr(r, "is_seeded", False)),
                 "decision": decision,
                 "is_optimized": is_opt,
                 "fallback_triggered": is_fb,
@@ -306,7 +349,7 @@ def get_history_page(request: Request, db: Session = Depends(get_db)):
         context={
             "request": request,
             "active_page": "history",
-            "is_demo_data": False,
+            "is_demo_data": db.query(PipelineRun).filter(PipelineRun.is_seeded.is_(True)).count() > 0,
             "history_runs": history_runs,
         },
     )
@@ -317,7 +360,14 @@ def get_ai_insights_page(request: Request, db: Session = Depends(get_db)):
     """Page C: AI Insights & ML Models."""
     mm = get_model_manager(request)
     models_status = mm.get_models_status()
-    predictions = db.query(Prediction).order_by(Prediction.created_at.desc()).limit(20).all()
+    predictions = (
+        db.query(Prediction)
+        .join(PipelineRun, Prediction.pipeline_run_id == PipelineRun.id)
+        .filter(PipelineRun.is_seeded.is_(False))
+        .order_by(Prediction.created_at.desc())
+        .limit(20)
+        .all()
+    )
 
     pred_history = []
     risk_labels = []
@@ -352,7 +402,7 @@ def get_ai_insights_page(request: Request, db: Session = Depends(get_db)):
         context={
             "request": request,
             "active_page": "ai_insights",
-            "is_demo_data": False,
+            "is_demo_data": db.query(PipelineRun).filter(PipelineRun.is_seeded.is_(True)).count() > 0,
             "models": {
                 "failure_predictor": {
                     "is_trained": models_status["failure_predictor"]["is_trained"],
@@ -375,7 +425,13 @@ def get_ai_insights_page(request: Request, db: Session = Depends(get_db)):
 @router.get("/dashboard/optimization", response_class=HTMLResponse)
 def get_optimization_page(request: Request, db: Session = Depends(get_db)):
     """Page D: Test Optimization & Selection."""
-    plans = db.query(ExecutionPlan).order_by(ExecutionPlan.created_at.desc()).all()
+    plans = (
+        db.query(ExecutionPlan)
+        .join(PipelineRun, ExecutionPlan.pipeline_run_id == PipelineRun.id)
+        .filter(PipelineRun.is_seeded.is_(False))
+        .order_by(ExecutionPlan.created_at.desc())
+        .all()
+    )
     opt_plans = []
 
     for p in plans:
@@ -401,7 +457,7 @@ def get_optimization_page(request: Request, db: Session = Depends(get_db)):
         context={
             "request": request,
             "active_page": "optimization",
-            "is_demo_data": False,
+            "is_demo_data": db.query(PipelineRun).filter(PipelineRun.is_seeded.is_(True)).count() > 0,
             "optimization_plans": opt_plans,
         },
     )
@@ -612,6 +668,28 @@ def get_health_page(request: Request, db: Session = Depends(get_db)):
                 "runtime_model_version": models_status["runtime_predictor"]["version"],
                 "timestamp": datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S UTC"),
             },
+        },
+    )
+
+
+@router.get("/dashboard/simulator", response_class=HTMLResponse)
+def get_simulator_page(request: Request, db: Session = Depends(get_db)):
+    """Page S: Interactive Live Commit, AST, ML Risk & Pareto Replay Simulator."""
+    mm = get_model_manager(request)
+    meta = mm.get_models_status().get("provenance_metadata", {})
+    completed_count = (
+        db.query(PipelineRun).filter(PipelineRun.status.in_(["SUCCESS", "FAILED"])).count()
+    )
+    return templates.TemplateResponse(
+        request=request,
+        name="simulator.html",
+        context={
+            "request": request,
+            "active_page": "simulator",
+            "is_demo_data": False,
+            "metadata": meta,
+            "completed_runs_count": completed_count,
+            "default_threshold": round(float(mm.failure_predictor.risk_threshold), 4),
         },
     )
 

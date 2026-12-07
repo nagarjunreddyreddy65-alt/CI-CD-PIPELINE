@@ -1,260 +1,138 @@
 {
-  "benchmark_timestamp": "2026-11-22 17:49:44Z",
-  "total_available_target_tests": 24,
-  "scenarios": {
-    "baseline_full_suite": {
-      "duration_sec": 1.83,
-      "exit_code": 0,
-      "cpu_percent": 6.8,
-      "memory_mb": 12015.4,
-      "status": "PASSED",
-      "output": "============================= test session starts =============================\nplatform win32 -- Python 3.14.0, pytest-9.1.1, pluggy-1.6.0\nrootdir: C:\\AI DRIVEN CI_CD OPTIMIZATION\\CI-CD-PIPELINE\nconfigfile: pyproject.toml\nplugins: anyio-4.15.1, platformdirs-4.14.8, cov-7.1.0, xdist-3.8.0\ncollected 24 items\n\ntests_sample_app\\test_math_ops.py ......                                 [ 25%]\ntests_sample_app\\test_metrics_calculator.py ...                          [ 37%]\ntests_sample_app\\test_payment_processor.py ...                           [ 50%]\ntests_sample_app\\test_security_service.py .....                          [ 70%]\ntests_sample_app\\test_string_ops.py ...                                  [ 83%]\ntests_sample_app\\test_user_service.py ....                               [100%]\n\n============================= 24 passed in 0.34s ==============================\n",
-      "duration_mean_sec": 1.822,
-      "duration_median_sec": 1.83,
-      "duration_stdev_sec": 0.054,
-      "trials_durations": [
-        1.88,
-        1.83,
-        1.754,
-        1.779,
-        1.865
-      ],
-      "tests_executed": 24,
-      "decision": "FULL_SUITE_BASELINE",
-      "reduction_pct": 0.0
+  "model_version": "v2.0.0",
+  "dataset_provenance": {
+    "source_file": "final-2017-01-25.csv",
+    "source_bytes": 3556324060,
+    "source_sha256": "53c609755818de02a016077927e9829d7765e182dd3d3b1cd8c550c7f0ea75ed",
+    "job_rows": 3881992,
+    "builds": 925897,
+    "builds_dropped_unparseable_start_time": 0,
+    "projects": 948,
+    "languages": {
+      "python": 338176,
+      "ruby": 273220,
+      "java": 200561,
+      "go": 113940
     },
-    "optimized_math_change": {
-      "duration_sec": 1.54,
-      "exit_code": 0,
-      "cpu_percent": 14.6,
-      "memory_mb": 12100.9,
-      "status": "PASSED",
-      "output": "============================= test session starts =============================\nplatform win32 -- Python 3.14.0, pytest-9.1.1, pluggy-1.6.0\nrootdir: C:\\AI DRIVEN CI_CD OPTIMIZATION\\CI-CD-PIPELINE\nconfigfile: pyproject.toml\nplugins: anyio-4.15.1, platformdirs-4.14.8, cov-7.1.0, xdist-3.8.0\ncollected 9 items\n\ntests_sample_app\\test_math_ops.py ......                                 [ 66%]\ntests_sample_app\\test_metrics_calculator.py ...                          [100%]\n\n============================== 9 passed in 0.12s ==============================\n",
-      "duration_mean_sec": 1.545,
-      "duration_median_sec": 1.54,
-      "duration_stdev_sec": 0.037,
-      "trials_durations": [
-        1.563,
-        1.598,
-        1.54,
-        1.517,
-        1.506
-      ],
-      "tests_executed": 9,
-      "decision": "OPTIMIZED",
-      "reduction_pct": 62.5,
-      "fallback_triggered": false
+    "status_counts": {
+      "passed": 691164,
+      "failed": 167204,
+      "errored": 64256,
+      "canceled": 3272,
+      "started": 1
+    },
+    "start_min": "2011-04-16 11:24:39+00:00",
+    "start_max": "2016-08-31 23:59:27+00:00",
+    "duration_nonpositive_or_missing": 1126,
+    "duplicate_trigger_commits_within_project": 93176,
+    "prepared_at": "2026-12-05T05:40:42.447260+00:00",
+    "versions": {
+      "python": "3.14.0",
+      "pandas": "3.0.6",
+      "numpy": "2.5.3",
+      "scikit-learn": "1.9.1"
     }
   },
-  "defect_injection_experiment": {
-    "target_file": "sample_app/utils/math_ops.py",
-    "total_defect_trials": 3,
-    "all_defects_detected": true,
-    "trials": [
-      {
-        "defect_id": "defect_1_arithmetic",
-        "mutation_name": "Arithmetic operator defect ('return a + b' -> 'return a + b + 9999')",
-        "defect_detected": true,
-        "exit_code": 1,
-        "output_sample": "============================= test session starts =============================\nplatform win32 -- Python 3.14.0, pytest-9.1.1, pluggy-1.6.0\nrootdir: C"
-      },
-      {
-        "defect_id": "defect_2_comparison",
-        "mutation_name": "Comparison inversion defect ('if b == 0:' -> 'if b != 0:')",
-        "defect_detected": true,
-        "exit_code": 1,
-        "output_sample": "============================= test session starts =============================\nplatform win32 -- Python 3.14.0, pytest-9.1.1, pluggy-1.6.0\nrootdir: C"
-      },
-      {
-        "defect_id": "defect_3_return_mutation",
-        "mutation_name": "Return value mutation defect ('return a - b' -> 'return 0')",
-        "defect_detected": true,
-        "exit_code": 1,
-        "output_sample": "============================= test session starts =============================\nplatform win32 -- Python 3.14.0, pytest-9.1.1, pluggy-1.6.0\nrootdir: C"
-      }
-    ],
-    "restoration_verified": true,
-    "status": "ALL_DEFECTS_DETECTED"
+  "holdout_classification_portable_f1_opt": {
+    "roc_auc": 0.8963601532817042,
+    "pr_auc": 0.7661895589652145,
+    "brier": 0.07821097281397107,
+    "ece": 0.006107946644647897,
+    "accuracy": 0.8919273664916586,
+    "balanced_accuracy": 0.7946822222877383,
+    "precision": 0.7227177462591997,
+    "recall": 0.6431855643272317,
+    "f1": 0.6806362029790457,
+    "mcc": 0.6173761724474298,
+    "specificity": 0.946178880248245,
+    "confusion_matrix": {
+      "tn": 100013,
+      "fp": 5689,
+      "fn": 8226,
+      "tp": 14828
+    },
+    "threshold": 0.3654808110838715,
+    "n": 128756,
+    "positive_rate": 0.1790518500108733
   },
-  "evaluated_scenarios": [
-    {
-      "name": "Scenario 1: Leaf Code Change",
-      "decision": "OPTIMIZED",
-      "expected_decision": "OPTIMIZED",
-      "fallback_triggered": false,
-      "triggered_rules": [],
-      "passed": true
+  "holdout_classification_full_f1_opt": {
+    "roc_auc": 0.8967613701937194,
+    "pr_auc": 0.7661569041076848,
+    "brier": 0.07825843603675127,
+    "ece": 0.006376578416312555,
+    "accuracy": 0.8833685420485259,
+    "balanced_accuracy": 0.8029001355299958,
+    "precision": 0.6731888117915786,
+    "recall": 0.6775396894248287,
+    "f1": 0.675357243228052,
+    "mcc": 0.604278092283037,
+    "specificity": 0.928260581635163,
+    "confusion_matrix": {
+      "tn": 98119,
+      "fp": 7583,
+      "fn": 7434,
+      "tp": 15620
     },
-    {
-      "name": "Scenario 2: Auth / Security Change",
-      "decision": "FULL_SUITE",
-      "expected_decision": "FULL_SUITE",
-      "fallback_triggered": true,
-      "triggered_rules": [
-        "RULE_2_AUTH",
-        "RULE_18_LOW_PREDICTION_CONFIDENCE",
-        "RULE_21_UNVERIFIABLE_SAFETY"
-      ],
-      "passed": true
+    "threshold": 0.3055441913531212,
+    "n": 128756,
+    "positive_rate": 0.1790518500108733
+  },
+  "holdout_duration_regression_portable": {
+    "n": 138033,
+    "mae_sec": 281.5674206422532,
+    "median_ae_sec": 56.26607210388897,
+    "rmse_sec": 1046.8075014337378,
+    "r2": 0.920871246001207,
+    "r2_log": 0.9185067186939917,
+    "mae_log": 0.17178093373106934,
+    "median_ape": 0.07525372614791777,
+    "within_10pct": 0.6007766258793187,
+    "within_25pct": 0.8523976150630647
+  },
+  "holdout_ci_replay_portable": {
+    "test_builds_evaluated": 128755,
+    "balanced_pure_skip": {
+      "n_builds": 128755,
+      "builds_skipped": 65891,
+      "builds_skipped_pct": 51.175488330550266,
+      "total_ci_hours": 74993.28626666666,
+      "ci_hours_saved": 23478.096994444448,
+      "ci_time_saved_pct": 31.306931811148125,
+      "total_failures": 23054,
+      "failures_caught_immediately": 21026,
+      "failures_caught_pct": 91.20326190682745,
+      "failures_delayed": 2028,
+      "false_skip_rate_among_all_builds_pct": 1.575084462739311,
+      "uncapped_ci_time_saved_pct": 31.000578992223204
     },
-    {
-      "name": "Scenario 3: DB Migration Change",
-      "decision": "FULL_SUITE",
-      "expected_decision": "FULL_SUITE",
-      "fallback_triggered": true,
-      "triggered_rules": [
-        "RULE_1_MIGRATION",
-        "RULE_18_LOW_PREDICTION_CONFIDENCE",
-        "RULE_21_UNVERIFIABLE_SAFETY"
-      ],
-      "passed": true
+    "streak_capped_online": {
+      "n_builds": 128755,
+      "builds_skipped": 63307,
+      "builds_skipped_pct": 49.16857597763193,
+      "total_ci_hours": 74993.28626666666,
+      "ci_hours_saved": 25663.318830555552,
+      "ci_time_saved_pct": 34.22082176703129,
+      "total_failures": 23054,
+      "failures_caught_immediately": 20509,
+      "failures_caught_pct": 88.96070096295654,
+      "failures_delayed": 2545,
+      "false_skip_rate_among_all_builds_pct": 1.9766222670964235,
+      "max_consecutive_skips": 3,
+      "median_delay_builds_when_skipped": 1.0,
+      "caught_immediately_or_within_1_build_pct": 99.86119545415112
     },
-    {
-      "name": "Scenario 4: Billing / Payment Change",
-      "decision": "FULL_SUITE",
-      "expected_decision": "FULL_SUITE",
-      "fallback_triggered": true,
-      "triggered_rules": [
-        "RULE_3_PAYMENT",
-        "RULE_18_LOW_PREDICTION_CONFIDENCE",
-        "RULE_21_UNVERIFIABLE_SAFETY"
-      ],
-      "passed": true
-    },
-    {
-      "name": "Scenario 5: Cryptographic Change",
-      "decision": "FULL_SUITE",
-      "expected_decision": "FULL_SUITE",
-      "fallback_triggered": true,
-      "triggered_rules": [
-        "RULE_4_CRYPTO",
-        "RULE_18_LOW_PREDICTION_CONFIDENCE",
-        "RULE_21_UNVERIFIABLE_SAFETY"
-      ],
-      "passed": true
-    },
-    {
-      "name": "Scenario 6: Dependency Manifest Change",
-      "decision": "FULL_SUITE",
-      "expected_decision": "FULL_SUITE",
-      "fallback_triggered": true,
-      "triggered_rules": [
-        "RULE_5_DEPENDENCY_MANIFEST",
-        "RULE_18_LOW_PREDICTION_CONFIDENCE",
-        "RULE_21_UNVERIFIABLE_SAFETY"
-      ],
-      "passed": true
-    },
-    {
-      "name": "Scenario 7: Lock File Change",
-      "decision": "FULL_SUITE",
-      "expected_decision": "FULL_SUITE",
-      "fallback_triggered": true,
-      "triggered_rules": [
-        "RULE_6_LOCK_FILE",
-        "RULE_8_UNSUPPORTED_FILES",
-        "RULE_18_LOW_PREDICTION_CONFIDENCE",
-        "RULE_21_UNVERIFIABLE_SAFETY"
-      ],
-      "passed": true
-    },
-    {
-      "name": "Scenario 8: CI Workflow Change",
-      "decision": "FULL_SUITE",
-      "expected_decision": "FULL_SUITE",
-      "fallback_triggered": true,
-      "triggered_rules": [
-        "RULE_7_CI_WORKFLOW",
-        "RULE_18_LOW_PREDICTION_CONFIDENCE",
-        "RULE_21_UNVERIFIABLE_SAFETY"
-      ],
-      "passed": true
-    },
-    {
-      "name": "Scenario 9: Unsupported File Change",
-      "decision": "FULL_SUITE",
-      "expected_decision": "FULL_SUITE",
-      "fallback_triggered": true,
-      "triggered_rules": [
-        "RULE_8_UNSUPPORTED_FILES",
-        "RULE_18_LOW_PREDICTION_CONFIDENCE",
-        "RULE_21_UNVERIFIABLE_SAFETY"
-      ],
-      "passed": true
-    },
-    {
-      "name": "Scenario 10: AST Syntax Error",
-      "decision": "FULL_SUITE",
-      "expected_decision": "FULL_SUITE",
-      "fallback_triggered": true,
-      "triggered_rules": [
-        "RULE_9_AST_PARSE_FAILURE"
-      ],
-      "passed": true
-    },
-    {
-      "name": "Scenario 11: Dynamic Import Detected",
-      "decision": "FULL_SUITE",
-      "expected_decision": "FULL_SUITE",
-      "fallback_triggered": true,
-      "triggered_rules": [
-        "RULE_10_DYNAMIC_IMPORT"
-      ],
-      "passed": true
-    },
-    {
-      "name": "Scenario 12: Empty Test Selection",
-      "decision": "FULL_SUITE",
-      "expected_decision": "FULL_SUITE",
-      "fallback_triggered": true,
-      "triggered_rules": [
-        "RULE_13_EMPTY_TEST_SELECTION"
-      ],
-      "passed": true
-    },
-    {
-      "name": "Scenario 13: Missing ML Model Artifact",
-      "decision": "FULL_SUITE",
-      "expected_decision": "FULL_SUITE",
-      "fallback_triggered": true,
-      "triggered_rules": [
-        "RULE_14_MODEL_ARTIFACT_MISSING"
-      ],
-      "passed": true
-    },
-    {
-      "name": "Scenario 14: ML Low Confidence / High Risk",
-      "decision": "FULL_SUITE",
-      "expected_decision": "FULL_SUITE",
-      "fallback_triggered": true,
-      "triggered_rules": [
-        "RULE_18_LOW_PREDICTION_CONFIDENCE"
-      ],
-      "passed": true
-    },
-    {
-      "name": "Scenario 15: Insufficient Historical Runs (< 15)",
-      "decision": "FULL_SUITE",
-      "expected_decision": "FULL_SUITE",
-      "fallback_triggered": true,
-      "triggered_rules": [
-        "RULE_17_INSUFFICIENT_TRAINING_DATA"
-      ],
-      "passed": true
+    "fast_path_smoke": {
+      "n_builds": 128755,
+      "builds_skipped": 75909,
+      "builds_skipped_pct": 58.95615704244496,
+      "total_ci_hours": 74993.28626666666,
+      "ci_hours_saved": 24834.602161805557,
+      "ci_time_saved_pct": 33.115767288150096,
+      "total_failures": 23054,
+      "failures_caught_immediately": 20279,
+      "failures_caught_pct": 87.96304328966774,
+      "failures_delayed": 2775,
+      "false_skip_rate_among_all_builds_pct": 2.1552561065589684
     }
-  ],
-  "all_15_scenarios_passed": true,
-  "summary": {
-    "baseline_duration_sec": 1.83,
-    "optimized_duration_sec": 1.54,
-    "runtime_savings_sec": 0.29,
-    "runtime_savings_pct": 15.8,
-    "test_count_reduction_pct_on_leaf": 62.5,
-    "safety_policy_compliance_rate_pct": 100.0,
-    "total_scenarios_evaluated": 15,
-    "total_scenarios_passed": 15,
-    "controlled_defect_detection_rate_pct": 100.0,
-    "escaped_defects_rate": "0.0% (Empirically verified on targeted defect injection; bounded by deterministic safety rules)",
-    "active_safety_rules_count": 21
   }
 }

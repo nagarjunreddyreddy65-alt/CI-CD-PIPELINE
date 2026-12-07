@@ -1,195 +1,135 @@
-# Autonomous DevOps
-## An AI-Driven Approach for Intelligent CI/CD Pipeline Optimization
+# ML-Driven Intelligent CI/CD Pipeline Optimization
 
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.110+-009688.svg?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
-[![Python 3.11 | 3.12](https://img.shields.io/badge/Python-3.11%20%7C%203.12-3776AB.svg?logo=python&logoColor=white)](https://www.python.org/)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-336791.svg?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
-[![Docker](https://img.shields.io/badge/Docker-Enabled-2496ED.svg?logo=docker&logoColor=white)](https://www.docker.com/)
-[![Ruff](https://img.shields.io/badge/Code%20Style-Ruff-000000.svg)](https://github.com/astral-sh/ruff)
-[![Bandit](https://img.shields.io/badge/Security-Bandit%20Clean-success.svg)](https://github.com/PyCQA/bandit)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+Leakage-safe machine learning system for **pre-build CI failure prediction**, **execution-time regression**, and **risk-gated CI compute optimization**, trained and evaluated chronologically on **925,897 genuine builds** (collapsed from **3,881,992 job rows**) across **948 open-source repositories** in Python, Ruby, Java, and Go from the TravisTorrent (`final-2017-01-25`) release.
 
 ---
 
-## 📌 Executive Summary
+## Key Measured Results (Untouched Chronological 15% Holdout Test Set)
 
-Modern Continuous Integration and Continuous Delivery (CI/CD) pipelines often expend extensive compute resources and developer time repeatedly executing non-impacted regression tests. Conversely, naive test-skipping approaches introduce unacceptable risk of escaped production defects.
+All thresholds and model choices were selected strictly on the chronological validation split (zero test peeking; zero post-build `tr_log_*` features).
 
-**Autonomous DevOps** provides a balanced, secure, hybrid optimization framework combining:
-1. **Python AST Dependency Analysis:** Traces exact module import hierarchies and maps altered code directly to affected unit/integration tests using directed graph algorithms (`NetworkX`).
-2. **Machine Learning Predictive Intelligence:** Employs a **Random Forest Classifier** to assess pipeline failure risk and a **Random Forest Regressor** to forecast execution duration before tests run.
-3. **Deterministic Safety Policy Engine:** Governed by the foundational law:
-   > **"AI predicts. Deterministic safety rules decide."**  
-   The AI model **never** unilaterally authorizes test skipping. If any of the **21 strict safety fallback conditions** are met (database schema migrations, authentication changes, lock-file modifications, unresolved dynamic imports, or low ML confidence), the engine deterministically forces a **Full Test Suite Fallback**.
+### 1. Build Failure Classification (`passed` vs `failed`, $N_{\text{test}} = 128,756$ builds)
+
+| Model / Baseline | ROC-AUC | PR-AUC | Accuracy | Precision | Recall | F1 | ECE (Calibration Error) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Always Predict "Pass" | 0.5000 | 0.1791 | 82.09% | 0.00% | 0.00% | 0.0000 | 17.91% |
+| Heuristic: Same as Previous Build | 0.7565 | 0.4410 | 86.19% | 62.12% | 58.64% | 0.6033 | 13.74% |
+| Heuristic: Rolling-20 Failure Rate | 0.8294 | 0.6079 | 86.31% | 71.21% | 39.56% | 0.5087 | 2.84% |
+| Logistic Regression (Val-F1 Threshold) | 0.8892 | 0.7433 | 88.00% | 66.20% | 67.42% | 0.6680 | 0.92% |
+| Random Forest (Val-F1 Threshold) | 0.8911 | 0.7546 | 88.80% | 70.46% | 64.46% | 0.6733 | 1.72% |
+| **HGB — Full (57 features, $\tau = 0.50$)** | **0.8968** | **0.7662** | **89.86%** | **81.25%** | 56.42% | 0.6659 | **0.64%** |
+| **HGB — Full (57 features, Val-F1 $\tau = 0.306$)** | **0.8968** | **0.7662** | 88.34% | 67.32% | **67.75%** | **0.6754** | **0.64%** |
+| **HGB — Portable (48 Git+CI features, $\tau = 0.50$)** | **0.8964** | **0.7662** | **89.89%** | **81.42%** | 56.40% | 0.6664 | **0.61%** |
+| **HGB — Portable (48 Git+CI features, Val-F1 $\tau = 0.365$)** | **0.8964** | **0.7662** | 89.19% | 72.27% | 64.32% | **0.6806** | **0.61%** |
+
+* **Cross-Project Generalization (Leave-190-Projects-Out, $N = 166,796$ builds on unseen repos):** **0.8910 ROC-AUC**, **0.7473 PR-AUC**, **89.66% accuracy**, **80.31% precision**, **0.30% ECE**.
+* **Secondary Target (`passed` vs `failed + errored`, $N_{\text{test}} = 138,394$):** **0.8855 ROC-AUC**, **0.7826 PR-AUC**, **0.6880 F1**.
+
+### 2. Build Duration Regression ($N_{\text{test}} = 138,033$ builds, median = 769 s)
+
+| Predictor | MAE (s) | RMSE (s) | $R^2$ | $R^2$ (log) | Within $\pm 25\%$ |
+|---|---:|---:|---:|---:|---:|
+| Global Median | 1,628.2 | 3,976.3 | -0.1417 | -0.0581 | 18.47% |
+| Per-Project Median | 1,280.4 | 3,044.4 | 0.3307 | 0.0939 | 17.51% |
+| Previous Build Duration | 346.9 | 1,483.6 | 0.8411 | 0.8457 | 80.76% |
+| Project Rolling-5 Median | 303.2 | 1,300.6 | 0.8779 | 0.8846 | 83.86% |
+| **HGB L1 Log-Duration — Full (57 feat)** | **283.7** | **1,052.4** | **0.9200** | **0.9184** | **85.12%** |
+| **HGB L1 Log-Duration — Portable (48 feat)** | **281.6** | **1,046.8** | **0.9209** | **0.9185** | **85.24%** |
+
+### 3. CI Compute-Time Optimization Replay ($N_{\text{test}} = 128,755$ builds, 74,993.3 CI hours)
+
+| Gating Policy (Thresholds Selected Strictly on Validation) | Builds Skipped | Wall-Clock CI Time Saved | CI Hours Saved | Failing Builds Caught Immediately | Caught Within $\le 1$ Build |
+|---|---:|---:|---:|---:|---:|
+| Heuristic: Rolling-20 Fail Rate $\le 5\%$ | 42.34% | 33.11% | 24,829 h | 86.99% | — |
+| **ML Pure Skip — Balanced (Full)** | 50.39% | **30.57%** | **22,927 h** | **91.62%** | — |
+| **ML Pure Skip — Balanced (Portable)** | 51.18% | **31.31%** | **23,478 h** | **91.20%** | — |
+| **ML Streak-Capped Online ($\le 3$ skips, Full)** | 48.57% | **33.88%** | **25,406 h** | **89.52%** | **99.88%** |
+| **ML Streak-Capped Online ($\le 3$ skips, Portable)** | 49.17% | **34.22%** | **25,663 h** | **88.96%** | **99.86%** |
+| **ML Fast-Path Smoke Stage (15% smoke cost, Portable)** | 58.96% | **33.12%** | **24,835 h** | **87.96%** | — |
 
 ---
 
-## 🏗️ System Architecture
+## Visual Overview
+
+![CI Optimization Pareto Frontier](reports/figures/05_ci_time_savings_pareto_frontier.png)
+
+![ROC and Precision-Recall Curves](reports/figures/01_roc_and_pr_curves.png)
+
+See [reports/EVALUATION_REPORT.md](reports/EVALUATION_REPORT.md) for all five diagnostic plots, subgroup analyses, and methodology notes, and [docs/PLACEMENT_AND_VIVA_GUIDE.md](docs/PLACEMENT_AND_VIVA_GUIDE.md) for interview preparation.
+
+---
+
+## Repository Structure
 
 ```text
-DEVELOPER
-    │
-    ▼
-GITHUB REPOSITORY
-    │
-    ▼
-GITHUB ACTIONS RUNNER (Isolated test execution + security scans)
-    │
-    ├── 1. Extract Changed Files & Commit Metadata
-    │
-    ├── 2. Request Plan (Authenticated via X-Runner-Token)
-    │                            │
-    │                            ▼
-    │                 FASTAPI BACKEND
-    │                 ├── AST & NetworkX Dependency Analyzer
-    │                 ├── ML Failure Risk & Runtime Predictors
-    │                 ├── Deterministic Safety Policy (21 Fallback Rules)
-    │                 └── PostgreSQL Store (with SQLite Fallback)
-    │
-    ◄── 3. Return Plan (OPTIMIZED Subset OR FULL_SUITE Fallback)
-    │
-    └── 4. Execute Tests & Report Telemetry ──► FASTAPI ──► WEB DASHBOARD (Chart.js)
+CI-CD-OPTIMIZATION/
+├── configs/default.yaml              # Paths, split ratios, seed, replay targets
+├── src/cicd_opt/
+│   ├── data.py                       # Chunked 3.3 GB CSV -> 1-row-per-build + SHA-256 manifest
+│   ├── features.py                   # Strictly causal pre-build features (57 Full / 48 Portable)
+│   ├── splits.py                     # Chronological 70/15/15 split on gh_build_started_at
+│   ├── metrics.py                    # Classification, ECE, Brier, bootstrap CIs, regression
+│   ├── classify.py                   # HGB + LogReg + RF + baselines + cross-project check
+│   ├── regress.py                    # Log-duration L1/L2 HGB + Ridge + per-project baselines
+│   ├── replay.py                     # Wall-clock CI time-saving replay & streak-capped policy
+│   ├── plots.py                      # Reproducible Matplotlib evaluation figures
+│   ├── cli.py                        # `python -m cicd_opt` CLI
+│   └── runtime/
+│       ├── collect.py                # Extracts 48 portable features from live Git + history.json
+│       ├── predict.py                # Emits risk.json, safety overrides & $GITHUB_OUTPUT
+│       └── api.py                    # FastAPI microservice (/health, /model-info, /predict)
+├── models/                           # Serialized joblib artifacts (~2.5 MB each)
+├── reports/                          # JSON metrics, dataset manifest, and figures/
+├── integrations/Jenkinsfile          # Declarative Jenkins pipeline with ML stage gating
+├── .github/workflows/ci.yml          # GitHub Actions workflow using `cicd_opt predict-repo`
+├── docs/PLACEMENT_AND_VIVA_GUIDE.md  # Resume bullets, architecture walkthrough & viva Q&A
+└── tests/                            # Leakage, causality, replay, CLI & FastAPI test suite
 ```
 
 ---
 
-## 🚀 Quickstart & Local Setup
+## Quickstart
 
-### 1. Prerequisites
-- **Python 3.11+** installed
-- **Docker & Docker Compose** (optional for PostgreSQL containerization)
-- **Git**
+### 1. Install
 
-### 2. Clone and Setup Environment
 ```bash
-git clone https://github.com/nagarjunreddyreddy65-alt/CI-CD-PIPELINE.git
-cd CI-CD-PIPELINE
-
-# Copy example environment configuration
-cp .env.example .env
+pip install -e ".[dev]"
 ```
 
-### 3. Install Dependencies
+### 2. Launch the 8-Page Interactive Command Center Dashboard
+
 ```bash
-pip install -r requirements.txt
+uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-### 4. Run with Docker Compose (FastAPI + PostgreSQL 16)
-```bash
-docker-compose up -d
-```
-Once started, the services will be accessible at:
-- **FastAPI Web Service:** `http://localhost:8000`
-- **Interactive Swagger API Docs:** `http://localhost:8000/docs`
-- **ReDoc Documentation:** `http://localhost:8000/redoc`
-- **PostgreSQL Database:** `localhost:5432` (`autonomous_devops_db`)
-- **Web Dashboard:** `http://localhost:8000/dashboard`
+Then open **http://127.0.0.1:8000/dashboard** in your browser:
+- **`/dashboard/overview`** — Executive Pipeline Overview, live KPIs, clickable 6-stage architecture flow & run inspector modals.
+- **`/dashboard/simulator`** — **Interactive Live Commit, AST, 21-Rule Safety & 128,755-Build Pareto Explorer** (tweak files, diff churn, PR/branch flags, execute real `pytest` subsets live, and drag the CI time-saving threshold slider).
+- **`/dashboard/ai-insights`** — Certified 925,897-Build Histogram GBDT Registry (`0.8968` ROC-AUC, `0.61%` ECE, $R^2 = 0.9209$), benchmark comparison table, and 6 empirical evaluation curves.
+- **`/dashboard/optimization`** — Python AST + NetworkX transitive test mapping & the 21 Deterministic Safety Fallback Rules.
+- **`/dashboard/history`** — Searchable, filterable CI pipeline execution ledger.
+- **`/dashboard/security`** — DevSecOps SAST (`Bandit`), SCA (`pip-audit`), and Secret (`Gitleaks`) audit ledger.
+- **`/dashboard/observability`** — Hardware CPU/RAM telemetry, statistical Z-score ($\ge 2.5\sigma$) anomaly detection & failure event correlation.
+- **`/dashboard/health`** — PostgreSQL/SQLite connectivity, SHA-256 artifact integrity verification & OpenAPI `/docs`.
 
-### 5. Run on Kubernetes
-Kubernetes manifests are provided in `k8s/` and validated for production deployment:
-```bash
-# 1. Create secret from production configuration (see k8s/secrets.example.yaml)
-kubectl apply -f k8s/secrets.example.yaml
+### 3. Score Any Git Repository via CLI (GitHub Actions / Jenkins Gate)
 
-# 2. Deploy infrastructure and application services
-kubectl apply -f k8s/configmap.yaml
-kubectl apply -f k8s/postgres.yaml
-kubectl apply -f k8s/deployment.yaml
-kubectl apply -f k8s/service.yaml
-```
-> [!NOTE]
-> All Kubernetes manifests are syntactically and structurally validated. Database credentials and API keys are strictly decoupled from manifest source files using `secretKeyRef` referencing `autonomous-devops-secrets`. Full cluster deployment requires an active Kubernetes cluster with secrets applied.
-
-### 6. Run Locally Without Docker (Automatic SQLite Fallback)
 ```bash
-uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+python -m cicd_opt predict-repo . --mode balanced --out risk.json
 ```
 
----
+### 4. Reproduce the Full 925,897-Build Pipeline from Raw TravisTorrent CSV
 
-## 🔒 Security & API Access Control
+Place `final-2017-01-25.csv` (DOI: `10.6084/m9.figshare.19314170`, SHA-256: `53c609755818de02a016077927e9829d7765e182dd3d3b1cd8c550c7f0ea75ed`) at `../final-2017-01-25.csv` (or pass `--raw-csv <path>`), then run:
 
-All runner-facing write endpoints and sensitive operational read endpoints require constant-time pre-shared token comparison via `hmac.compare_digest` with the `X-Runner-Token` header:
-- `POST /api/v1/plans/generate` — Generates execution plans (historical runs verified server-side).
-- `GET /api/v1/plans/{plan_id}` & `GET /api/v1/plans` — Retrieves operational plan audit history.
-- `POST /api/v1/analysis/diff` — Evaluates commit diff and maps test dependencies.
-- `POST /api/v1/telemetry/record` — Records CPU, memory, and duration telemetry.
-- `POST /api/v1/telemetry/detect-anomalies` — Z-score performance anomaly detection.
-- `POST /api/v1/telemetry/correlate-failures` — Groups failures by normalized error signature.
-- `GET /api/v1/telemetry/history` — Retrieves pipeline telemetry history.
-- `POST /api/v1/security/scan` & `GET /api/v1/security/scans/{pipeline_run_id}` — Audits security reports.
-- `POST /api/v1/predictions/predict` & `POST /api/v1/predictions/train` — ML model inference and training.
-
-Public read-only endpoints:
-- `GET /api/v1/health` — Liveness health check.
-- `GET /api/v1/ready` — Readiness check (returns HTTP 503 if database disconnected).
-- `GET /dashboard/*`, `GET /api/v1/dashboard/metrics` — Visual dashboard views and chart metrics.
-- `GET /api/v1/analysis/graph`, `GET /api/v1/predictions/models` — Public system status and model metadata.
-
-In production (`ENVIRONMENT=production`):
-- Startup configuration validation strictly enforces that default secrets (`SECRET_KEY`, `RUNNER_API_KEY`) and default database passwords are overridden.
-- Database connection failure at application startup raises an immediate fatal exception (fail-fast).
-- Path traversal protection is strictly enforced across all file input payloads.
-- Database persistence failure during plan generation triggers Safety Rule 21 fail-closed fallback to `FULL_SUITE`.
-
----
-
-## 🧪 Verification & Automated Testing
-
-All core components, API endpoints, sample application modules, safety rules, ML model loading, and authentication layers are strictly verified:
-
-### 1. Run Complete Test Suite (280 tests, 100% pass rate)
 ```bash
-python -m pytest tests/ tests_sample_app/ -v
+python -m cicd_opt all
 ```
 
-### 2. Code Quality & Linting (Ruff)
+Or run individual stages (`prepare`, `featurize`, `classify`, `regress`, `replay`, `plots`).
+
+### 5. Run Verification & Anti-Leakage Tests
+
 ```bash
-ruff check .
-ruff format --check .
+python -m pytest -v
 ```
-*(0 violations across all repository files; 100% formatted)*
-
-### 3. Security Auditing (Bandit SAST, pip-audit SCA, Gitleaks)
-```bash
-bandit -r app sample_app -ll -ii
-pip-audit -r requirements.txt --desc on
-```
-*(0 High/Medium security issues; 0 dependency vulnerabilities; Gitleaks clean)*
-
-### 4. End-to-End Benchmarking & Controlled Defect Injection
-```bash
-python scripts/benchmark_e2e.py
-```
-*(Executes 15 benchmark scenarios, controlled defect injection, dynamically calculates safety compliance, and exports `data/e2e_benchmark_report.json`)*
-
-### 5. Train Machine Learning Models on Genuine TravisTorrent Dataset
-```bash
-python scripts/train_travistorrent_models.py
-```
-*(Trains Balanced Random Forest Classifier and Regressor on 3,808 genuine builds from TravisTorrent DSpace repository; produces serialized models and updates `model_metadata.json`)*
-
-### 6. Reproduce Empirical ML Evaluation Figures
-```bash
-python scripts/generate_ml_evaluation_graphs.py
-```
-*(Generates all 6 publication-quality ML and telemetry evaluation figures in `docs/figures/ml_evaluation/` and `app/static/graphs/`)*
-
----
-
-## 📚 Project Documentation
-
-- [TravisTorrent ML Integration & Audit Report](TRAVISTORRENT_ML_INTEGRATION_REPORT.md) — Comprehensive dataset provenance, holdout metrics, model limitations, and verification.
-- [System Architecture](docs/ARCHITECTURE.md) — 5-tier architecture, security boundaries, and data flows.
-- [Project Plan & Roadmap](docs/PROJECT_PLAN.md) — Complete milestone records and deliverables.
-- [Deterministic Safety Policy (21 Rules)](docs/SAFETY_POLICY.md) — Exhaustive specification of all 21 fallback conditions.
-- [Machine Learning Empirical Evaluation](docs/ML_EVALUATION_RESULTS.md) — Empirical ML benchmarks, ROC curve, feature importances, and telemetry Z-scores.
-- [Testing, Benchmarking & Evaluation](docs/TESTING_AND_EVALUATION.md) — Empirical benchmark reports, test matrices, and defect analysis.
-- [Development Log](docs/DEVELOPMENT_LOG.md) — Chronological record of engineering decisions and audit resolutions.
-- [IEEE Research Paper Structure](docs/IEEE_PAPER_STRUCTURE.md) — Academic publication draft with mathematical modeling and empirical limitations.
-- [Viva Voce Defense Guide](docs/VIVA_DEFENSE_GUIDE.md) — Comprehensive 7-section viva exam preparation and architectural defenses.
-
----
-
-## 📄 License
-This project is developed for academic evaluation, research, and open-source contribution under the **MIT License**.

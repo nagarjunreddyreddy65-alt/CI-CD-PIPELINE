@@ -4,12 +4,15 @@ Centralizes environment variables, safety thresholds, and system flags.
 Enforces strict secret validation in production while maintaining effortless local development.
 """
 
+import sys
 from pathlib import Path
 
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BASE_DIR: Path = Path(__file__).resolve().parent.parent.parent
+if str(BASE_DIR / "src") not in sys.path:
+    sys.path.insert(0, str(BASE_DIR / "src"))
 
 INSECURE_DEFAULT_SECRET_KEY = "autonomous_devops_insecure_default_secret_key_change_in_production"
 INSECURE_DEFAULT_RUNNER_KEY = "autonomous_devops_runner_dev_api_key_2026"
@@ -29,7 +32,7 @@ class Settings(BaseSettings):
     PROJECT_NAME: str = (
         "Autonomous DevOps: An AI-Driven Approach for Intelligent CI/CD Pipeline Optimization"
     )
-    VERSION: str = "1.0.0"
+    VERSION: str = "2.0.0"
     ENVIRONMENT: str = Field(
         default="development", description="development | testing | production"
     )
@@ -72,7 +75,7 @@ class Settings(BaseSettings):
     # Machine Learning & Model Management
     MODEL_REGISTRY_PATH: str = "./app/ml/models"
     MIN_TRAINING_RUNS: int = 15
-    RISK_THRESHOLD: float = 0.35
+    RISK_THRESHOLD: float = 0.3655
     PREDICTION_CONFIDENCE_THRESHOLD: float = 0.70
 
     # Deterministic Safety Policy

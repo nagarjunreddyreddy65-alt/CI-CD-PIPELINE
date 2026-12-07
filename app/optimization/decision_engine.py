@@ -110,6 +110,9 @@ class DecisionEngine:
         author_name: str = "Developer",
         author_email: str = "dev@example.com",
         commit_message: str = "Code update",
+        trigger_event: str = "push",
+        override_prev_failed: float | None = None,
+        override_roll5: float | None = None,
     ) -> ExecutionPlanResult:
         """
         Executes end-to-end plan generation workflow:
@@ -136,6 +139,10 @@ class DecisionEngine:
 
         # Step 3: Historical Telemetry Resolution (Server-side DB verification takes precedence)
         historical_features_available = True
+        eff_prev_failed: float | None = override_prev_failed
+        eff_roll5: float | None = override_roll5
+        eff_roll20: float | None = None
+        eff_bsf: float | None = None
         if db is not None:
             try:
                 completed_db_runs = (
@@ -149,6 +156,19 @@ class DecisionEngine:
                 if effective_historical_runs >= 15:
                     failed_runs = sum(1 for r in completed_db_runs if r.status == "FAILED")
                     effective_failure_rate = round(failed_runs / effective_historical_runs, 4)
+                    if eff_prev_failed is None:
+                        eff_prev_failed = 1.0 if completed_db_runs[0].status == "FAILED" else 0.0
+                    if eff_roll5 is None:
+                        top5 = completed_db_runs[:5]
+                        eff_roll5 = sum(1 for r in top5 if r.status == "FAILED") / len(top5)
+                    top20 = completed_db_runs[:20]
+                    eff_roll20 = sum(1 for r in top20 if r.status == "FAILED") / len(top20)
+                    bsf = 1
+                    for r in completed_db_runs:
+                        if r.status == "FAILED":
+                            break
+                        bsf += 1
+                    eff_bsf = float(bsf)
                     valid_dur_runs = [
                         r
                         for r in completed_db_runs
@@ -234,6 +254,12 @@ class DecisionEngine:
                 has_test_file_changes=change_res.has_test_changes,
                 historical_failure_rate=effective_failure_rate,
                 previous_execution_duration=effective_prev_duration,
+                is_pull_request=(trigger_event == "pull_request"),
+                is_default_branch=(branch.lower() in ("main", "master")),
+                previous_build_failed=eff_prev_failed,
+                rolling_fail_rate_5=eff_roll5,
+                rolling_fail_rate_20=eff_roll20,
+                builds_since_fail=eff_bsf,
             )
             try:
                 fail_res = self.model_manager.failure_predictor.predict(features)
@@ -612,11 +638,12 @@ class DecisionEngine:
 
         if total_duration_sec is not None:
             run.total_duration_sec = total_duration_sec
-        elif run.created_at:
-            created_tz = (
-                run.created_at if run.created_at.tzinfo else run.created_at.replace(tzinfo=UTC)
+        elif run.started_at or run.created_at:
+            execution_start = run.started_at or run.created_at
+            start_tz = (
+                execution_start if execution_start.tzinfo else execution_start.replace(tzinfo=UTC)
             )
-            run.total_duration_sec = max(0.0, round((completed_ts - created_tz).total_seconds(), 2))
+            run.total_duration_sec = max(0.0, round((completed_ts - start_tz).total_seconds(), 2))
 
         if error_message and not run.fallback_reason:
             run.fallback_reason = error_message
